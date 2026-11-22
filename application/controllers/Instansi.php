@@ -35238,15 +35238,32 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         }
 
         $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
-        $Data['IsLoggedIn'] = $this->is_logged_in();
+        $Data['IsLoggedIn'] = $is_logged_in;
         $Data['KodeWilayah'] = $KodeWilayah;
         $Data['NamaWilayah'] = '';
+
+        $is_role_3 = $this->is_role_3();
+        $is_superadmin = (isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 0) || (isset($this->session) && (int)$this->session->userdata('Level') === 0);
         $is_verifikator = (
-            (isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 4 && (!empty($_SESSION['IsVerifikator']) || empty($_SESSION['IdInstansi']) || (isset($_SESSION['Username']) && stripos($_SESSION['Username'], 'verif') !== false))) ||
+            ($is_role_4 && (!empty($_SESSION['IsVerifikator']) || empty($_SESSION['IdInstansi']) || (isset($_SESSION['Username']) && stripos($_SESSION['Username'], 'verif') !== false))) ||
             (!empty($_SESSION['IsVerifikator']))
         );
+
+        // Hak akses role IPPD:
+        // 1. CanInputDaerah: Hanya Akun Daerah (Level 3) atau Superadmin (bukan verifikator)
+        $can_input_daerah = ($is_logged_in && ($is_role_3 || $is_superadmin) && !$is_verifikator);
+        // 2. CanVerify: Hanya Akun Verifikator (Level 4 khusus verifikator) atau Superadmin
+        $can_verify = ($is_logged_in && ($is_verifikator || $is_superadmin));
+        // 3. IsReadOnly: Pengguna lain (Kementerian/Pusat Level 1, Nasional pengamat, publik/tamu belum login)
+        $is_readonly = (!$can_input_daerah && !$can_verify);
+
+        $Data['IsRole3'] = $is_role_3;
         $Data['IsRole4'] = $is_role_4;
+        $Data['IsSuperAdmin'] = $is_superadmin;
         $Data['IsVerifikator'] = $is_verifikator;
+        $Data['CanInputDaerah'] = $can_input_daerah;
+        $Data['CanVerify'] = $can_verify;
+        $Data['IsReadOnly'] = $is_readonly;
         $Data['InstansiId'] = $instansi_id;
         $Data['ControllerName'] = 'Instansi';
 
@@ -38209,9 +38226,15 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
 
         try {
             $this->ensure_ippd_penilaian_table();
-            // Strictly enforce Level 4 requirement: hanya akun level 4 yang dapat mengubah
-            if (!$this->is_role_4()) {
-                throw new Exception('Akses ditolak: Hanya akun Level 4 (Verifikator) yang dapat mengubah penilaian verifikator.');
+            $is_logged_in = $this->is_logged_in();
+            $is_superadmin = (isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 0) || (isset($this->session) && (int)$this->session->userdata('Level') === 0);
+            $is_verifikator = (
+                ($this->is_role_4() && (!empty($_SESSION['IsVerifikator']) || empty($_SESSION['IdInstansi']) || (isset($_SESSION['Username']) && stripos($_SESSION['Username'], 'verif') !== false))) ||
+                (!empty($_SESSION['IsVerifikator'])) || $is_superadmin
+            );
+
+            if (!$is_logged_in || !$is_verifikator) {
+                throw new Exception('Akses ditolak: Hanya akun Verifikator yang dapat melakukan verifikasi penilaian.');
             }
 
             $tahun = (int)($this->input->post('tahun', TRUE) ?: 2026);
@@ -38246,6 +38269,11 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                 'item_code' => $item_code,
                 'deleted_at IS NULL' => null
             ])->get('ippd_penilaian')->row_array();
+
+            // Verifikator hanya dapat memverifikasi indikator yang sudah diisi oleh akun daerah
+            if (!$existing || $existing['bobot_capaian'] === null) {
+                throw new Exception('Akses ditolak: Indikator ini belum diisi oleh Akun Daerah sehingga belum dapat diverifikasi.');
+            }
 
             $verifikator_id = isset($_SESSION['IdAkun']) ? (int)$_SESSION['IdAkun'] : (!empty($_SESSION['IdInstansi']) ? (int)$_SESSION['IdInstansi'] : null);
 
@@ -38361,9 +38389,34 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
 
         try {
             $this->ensure_ippd_penilaian_table();
+
+            $is_logged_in = $this->is_logged_in();
+            $is_role_3 = $this->is_role_3();
+            $is_superadmin = (isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 0) || (isset($this->session) && (int)$this->session->userdata('Level') === 0);
+            $is_verifikator = (
+                ($this->is_role_4() && (!empty($_SESSION['IsVerifikator']) || empty($_SESSION['IdInstansi']) || (isset($_SESSION['Username']) && stripos($_SESSION['Username'], 'verif') !== false))) ||
+                (!empty($_SESSION['IsVerifikator']))
+            );
+
+            if (!$is_logged_in) {
+                throw new Exception('Akses ditolak: Anda harus login terlebih dahulu untuk mengisi penilaian IPPD.');
+            }
+            if ($is_verifikator) {
+                throw new Exception('Akses ditolak: Akun Verifikator hanya berhak memverifikasi penilaian yang sudah masuk.');
+            }
+            if (!$is_role_3 && !$is_superadmin) {
+                throw new Exception('Akses ditolak: Pengisian penilaian IPPD hanya dapat dilakukan oleh Akun Daerah.');
+            }
+
             $tahun = (int)($this->input->post('tahun', TRUE) ?: 2026);
             $instansi_id = (int)($this->input->post('instansi_id', TRUE) ?: ($this->get_instansi_id() ?: 1));
             $kode_wilayah = $this->get_kode_wilayah() ?: ($this->input->post('kodewilayah', TRUE) ?: '35.10');
+
+            // Validasi wilayah: Akun Daerah hanya dapat menyimpan untuk daerah akunnya sendiri
+            $sessionKw = $this->session->userdata('KodeWilayah') ?: (isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : null);
+            if (!$is_superadmin && !empty($sessionKw) && $kode_wilayah !== $sessionKw) {
+                throw new Exception('Akses ditolak: Anda hanya dapat mengisi penilaian untuk daerah akun Anda sendiri (' . $sessionKw . ').');
+            }
             $item_code = trim($this->input->post('item_code', TRUE));
             $bobot_capaian = $this->input->post('bobot_capaian', TRUE);
             $opsi_aksi = trim($this->input->post('opsi_aksi', TRUE));
@@ -38456,9 +38509,34 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
 
         try {
             $this->ensure_ippd_penilaian_table();
+
+            $is_logged_in = $this->is_logged_in();
+            $is_role_3 = $this->is_role_3();
+            $is_superadmin = (isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 0) || (isset($this->session) && (int)$this->session->userdata('Level') === 0);
+            $is_verifikator = (
+                ($this->is_role_4() && (!empty($_SESSION['IsVerifikator']) || empty($_SESSION['IdInstansi']) || (isset($_SESSION['Username']) && stripos($_SESSION['Username'], 'verif') !== false))) ||
+                (!empty($_SESSION['IsVerifikator']))
+            );
+
+            if (!$is_logged_in) {
+                throw new Exception('Akses ditolak: Anda harus login terlebih dahulu untuk mengisi penilaian IPPD.');
+            }
+            if ($is_verifikator) {
+                throw new Exception('Akses ditolak: Akun Verifikator hanya berhak memverifikasi penilaian yang sudah masuk.');
+            }
+            if (!$is_role_3 && !$is_superadmin) {
+                throw new Exception('Akses ditolak: Pengisian penilaian IPPD hanya dapat dilakukan oleh Akun Daerah.');
+            }
+
             $tahun = (int)($this->input->post('tahun', TRUE) ?: 2026);
             $instansi_id = (int)($this->input->post('instansi_id', TRUE) ?: ($this->get_instansi_id() ?: 1));
             $kode_wilayah = $this->get_kode_wilayah() ?: ($this->input->post('kodewilayah', TRUE) ?: '35.10');
+
+            // Validasi wilayah: Akun Daerah hanya dapat menyimpan untuk daerah akunnya sendiri
+            $sessionKw = $this->session->userdata('KodeWilayah') ?: (isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : null);
+            if (!$is_superadmin && !empty($sessionKw) && $kode_wilayah !== $sessionKw) {
+                throw new Exception('Akses ditolak: Anda hanya dapat mengisi penilaian untuk daerah akun Anda sendiri (' . $sessionKw . ').');
+            }
             $itemsJson = $this->input->post('items', FALSE);
             $items = json_decode($itemsJson, TRUE);
 

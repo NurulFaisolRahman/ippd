@@ -11,10 +11,17 @@ $tahunAktif = isset($TahunAktif) ? (int)$TahunAktif : 2026;
 $filterInstansi = isset($FilterInstansi) ? (int)$FilterInstansi : 1;
 $masterData = isset($MasterData) ? $MasterData : [];
 $savedScores = isset($SavedScores) ? $SavedScores : [];
+$isLoggedIn = isset($IsLoggedIn) ? (bool)$IsLoggedIn : (!empty($_SESSION['Level']) || !empty($_SESSION['IdAkun']));
+$isSuperAdmin = isset($IsSuperAdmin) ? (bool)$IsSuperAdmin : ((isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 0));
+$isRole3 = isset($IsRole3) ? (bool)$IsRole3 : ((isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 3));
+$isRole4 = isset($IsRole4) ? (bool)$IsRole4 : ((isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 4));
 $isVerifikator = isset($IsVerifikator) ? (bool)$IsVerifikator : (
-    (isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 4 && (!empty($_SESSION['IsVerifikator']) || empty($_SESSION['IdInstansi']) || (isset($_SESSION['Username']) && stripos($_SESSION['Username'], 'verif') !== false))) ||
+    ($isRole4 && (!empty($_SESSION['IsVerifikator']) || empty($_SESSION['IdInstansi']) || (isset($_SESSION['Username']) && stripos($_SESSION['Username'], 'verif') !== false))) ||
     (!empty($_SESSION['IsVerifikator']))
 );
+$canInputDaerah = isset($CanInputDaerah) ? (bool)$CanInputDaerah : ($isLoggedIn && ($isRole3 || $isSuperAdmin) && !$isVerifikator);
+$canVerify = isset($CanVerify) ? (bool)$CanVerify : ($isLoggedIn && ($isVerifikator || $isSuperAdmin));
+$isReadOnly = isset($IsReadOnly) ? (bool)$IsReadOnly : (!$canInputDaerah && !$canVerify);
 ?>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -463,6 +470,19 @@ tr.type-sub:hover td {
   padding: 3px 8px;
   border-radius: 4px;
   display: inline-block;
+}
+.badge-score-readonly {
+  font-family: 'Roboto Mono', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+  display: inline-block;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #1e293b;
+  min-width: 50px;
+  text-align: right;
 }
 .type-indeks .badge-sum-score { background: #fde68a; color: #92400e; }
 .type-aspek .badge-sum-score { background: #dbeafe; color: #1e40af; }
@@ -2254,6 +2274,19 @@ tr.type-sub:hover td {
           <i class="fa fa-map-marker"></i> <?= html_escape($NamaWilayah) ?>
         </span>
       <?php } ?>
+      <?php if ($canInputDaerah) { ?>
+        <span class="badge" style="background: #e8f8f5; color: #007a5a; border: 1px solid #b2dfdb; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 20px;">
+          <i class="fa fa-pencil-square-o"></i> Mode Pengisian Daerah
+        </span>
+      <?php } elseif ($canVerify) { ?>
+        <span class="badge" style="background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 20px;">
+          <i class="fa fa-shield"></i> Mode Verifikator
+        </span>
+      <?php } else { ?>
+        <span class="badge" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 20px;">
+          <i class="fa fa-eye"></i> Mode Hanya Lihat (Read-Only)
+        </span>
+      <?php } ?>
     </div>
 
     <!-- Table Action Buttons -->
@@ -2264,9 +2297,11 @@ tr.type-sub:hover td {
       <button type="button" class="btn-ui" id="btnCollapseAll" title="Tutup seluruh rincian tabel">
         <i class="fa fa-minus-square-o"></i> Tutup Semua
       </button>
+      <?php if ($canInputDaerah) { ?>
       <button type="button" class="btn-ui btn-ui-primary" id="btnSaveAll" title="Simpan seluruh perubahan nilai">
         <i class="fa fa-save"></i> Simpan Semua Penilaian
       </button>
+      <?php } ?>
     </div>
   </div>
 
@@ -2290,7 +2325,7 @@ tr.type-sub:hover td {
             <th>URAIAN INDIKATOR / SUB-INDIKATOR</th>
             <th class="col-bobot-maks text-center">Bobot Maksimal</th>
             <th class="col-bobot-capaian text-center">Bobot Capaian</th>
-            <th class="col-opsi-aksi text-center"><?= $isVerifikator ? 'Aksi' : 'Aksi & Detail Penilaian' ?></th>
+            <th class="col-opsi-aksi text-center"><?= $canVerify ? 'Aksi Verifikasi' : ($isReadOnly ? 'Rincian Penilaian' : 'Aksi & Detail Penilaian') ?></th>
             <th class="col-verifikator text-center">Status Verifikasi</th>
           </tr>
         </thead>
@@ -2397,7 +2432,7 @@ tr.type-sub:hover td {
         </div>
       </div>
 
-      <?php if (!empty($isVerifikator)): ?>
+      <?php if ($canVerify): ?>
         <!-- Hidden Inputs for Verifikator to preserve form references safely without errors -->
         <input type="hidden" id="modalRefDokumen" value="">
         <input type="hidden" id="modalRefHalaman" value="">
@@ -2410,6 +2445,26 @@ tr.type-sub:hover td {
           <div class="excel-info-header">
             <div class="excel-info-title">
               <i class="fa fa-info-circle" style="color:#00c292;"></i> Data Informasi Referensi Sumber & Bukti Dukung
+            </div>
+            <span class="excel-info-badge" id="badgeDataInformasi"><i class="fa fa-check-circle"></i> Data Terlampir</span>
+          </div>
+          <div class="excel-info-body" id="contentDataInformasi">
+            <!-- Populated dynamically via JavaScript -->
+          </div>
+        </div>
+      <?php elseif ($isReadOnly): ?>
+        <!-- Hidden Inputs for Read-Only mode -->
+        <input type="hidden" id="modalRefDokumen" value="">
+        <input type="hidden" id="modalRefHalaman" value="">
+        <input type="hidden" id="modalRefTabel" value="">
+        <input type="hidden" id="modalCatatan" value="">
+        <input type="hidden" id="modalBuktiDukung" value="">
+
+        <!-- Read-Only: Data Informasi Dokumen & Bukti Pendukung untuk Mode Hanya Lihat -->
+        <div class="excel-info-card" id="boxDataInformasi">
+          <div class="excel-info-header">
+            <div class="excel-info-title">
+              <i class="fa fa-info-circle" style="color:#0284c7;"></i> Data Informasi Referensi Sumber & Bukti Dukung (Hanya Lihat)
             </div>
             <span class="excel-info-badge" id="badgeDataInformasi"><i class="fa fa-check-circle"></i> Data Terlampir</span>
           </div>
@@ -2489,14 +2544,14 @@ tr.type-sub:hover td {
             <span class="excel-pct-badge" id="excelScorePctBadge">100%</span>
           </div>
           <button type="button" class="btn-excel-cancel" id="btnModalCancel">Tutup</button>
-          <?php if ($isVerifikator): ?>
+          <?php if ($canVerify): ?>
             <button type="button" class="btn-excel-revision" id="btnModalActionPerbaiki" title="Tandai perlu perbaikan jika belum sesuai">
               <i class="fa fa-pencil-square-o"></i> Perbaiki
             </button>
             <button type="button" class="btn-excel-verify" id="btnModalActionVerifikasi" title="Verifikasi & setujui capaian">
               <i class="fa fa-check-circle"></i> Verifikasi
             </button>
-          <?php else: ?>
+          <?php elseif ($canInputDaerah): ?>
             <button type="button" class="btn-excel-save" id="btnModalSave">
               <i class="fa fa-save"></i> Simpan Penilaian <span class="shortcut-pill">Ctrl+S</span>
             </button>
@@ -2788,7 +2843,10 @@ tr.type-sub:hover td {
     });
   <?php } ?>
 
-  var IS_VERIFIKATOR = <?= !empty($isVerifikator) ? 'true' : 'false' ?>;
+  var IS_VERIFIKATOR = <?= !empty($canVerify) ? 'true' : 'false' ?>;
+  var CAN_INPUT_DAERAH = <?= !empty($canInputDaerah) ? 'true' : 'false' ?>;
+  var CAN_VERIFY = <?= !empty($canVerify) ? 'true' : 'false' ?>;
+  var IS_READONLY = <?= !empty($isReadOnly) ? 'true' : 'false' ?>;
 
   var verifDecisionPanel = document.getElementById("verifDecisionPanel");
   var badgeVerifModalStatus = document.getElementById("badgeVerifModalStatus");
@@ -3086,6 +3144,11 @@ tr.type-sub:hover td {
   }
 
   function renderVerifikatorActionButton(code, savedScore){
+    savedScore = savedScore || {};
+    var hasScore = (savedScore.bobot_capaian !== null && savedScore.bobot_capaian !== undefined && savedScore.bobot_capaian !== "");
+    if (!hasScore) {
+      return '<span class="verif-status-pill pill-draft" style="font-size:11px; padding:4px 8px; color:#64748b; background:#f1f5f9; border-color:#cbd5e1;" title="Belum diisi oleh Akun Daerah"><i class="fa fa-clock-o"></i> Menunggu Isian Daerah</span>';
+    }
     return '<button type="button" class="btn-action-detail btn-verif-action" data-code="' + code + '" title="Buka lembar kerja verifikasi">' +
              '<i class="fa fa-shield"></i> Verifikasi' +
            '</button>';
@@ -3246,16 +3309,25 @@ tr.type-sub:hover td {
 
               var cellInputOrBadge = hasSub ? 
                 '<span class="badge-sum-score">' + numFmt(calculatedScores[ind.code] || 0) + '</span>' :
-                '<input type="number" step="0.001" min="0" max="' + ind.bobot + '" class="input-bobot-cell" data-code="' + ind.code + '" data-max="' + ind.bobot + '" value="' + currentScoreVal + '" placeholder="0">';
+                (CAN_INPUT_DAERAH ?
+                  '<input type="number" step="0.001" min="0" max="' + ind.bobot + '" class="input-bobot-cell" data-code="' + ind.code + '" data-max="' + ind.bobot + '" value="' + currentScoreVal + '" placeholder="0">' :
+                  '<span class="badge-score-readonly" title="Nilai Capaian Daerah">' + (currentScoreVal !== "" && currentScoreVal !== null ? numFmt(currentScoreVal) : '<span style="color:#94a3b8;">-</span>') + '</span>'
+                );
 
               var directActionHtml = hasSub ? 
                 '<span style="font-size:11.5px; color:#047857; font-weight:600;"><i class="fa fa-list"></i> ' + ind.sub.length + ' Sub-Indikator</span>' :
-                (IS_VERIFIKATOR ?
+                (CAN_VERIFY ?
                   renderVerifikatorActionButton(ind.code, savedScoreInd) :
-                  '<button type="button" class="btn-action-detail ' + (hasScore ? 'has-score' : '') + '" data-code="' + ind.code + '" title="Buka lembar kerja penilaian detail">' +
-                    '<i class="fa ' + (hasScore ? 'fa-check-square' : 'fa-pencil-square-o') + '"></i> ' +
-                    (hasScore ? 'Detail (' + numFmt(savedScoreInd.bobot_capaian) + ')' : 'Detail Penilaian') +
-                  '</button>'
+                  (IS_READONLY ?
+                    '<button type="button" class="btn-action-detail ' + (hasScore ? 'has-score' : '') + '" data-code="' + ind.code + '" title="Lihat rincian lembar kerja penilaian">' +
+                      '<i class="fa fa-eye"></i> ' +
+                      (hasScore ? 'Lihat (' + numFmt(savedScoreInd.bobot_capaian) + ')' : 'Lihat Detail') +
+                    '</button>' :
+                    '<button type="button" class="btn-action-detail ' + (hasScore ? 'has-score' : '') + '" data-code="' + ind.code + '" title="Buka lembar kerja penilaian detail">' +
+                      '<i class="fa ' + (hasScore ? 'fa-check-square' : 'fa-pencil-square-o') + '"></i> ' +
+                      (hasScore ? 'Detail (' + numFmt(savedScoreInd.bobot_capaian) + ')' : 'Detail Penilaian') +
+                    '</button>'
+                  )
                 );
 
               var verifActionHtml = hasSub ?
@@ -3427,15 +3499,24 @@ tr.type-sub:hover td {
                     '</td>' +
                     '<td class="col-bobot-maks" style="font-weight:600; color:#475569;">' + numFmt(sub.bobot) + '</td>' +
                     '<td class="col-bobot-capaian">' +
-                      '<input type="number" step="0.001" min="0" max="' + sub.bobot + '" class="input-bobot-cell" data-code="' + sub.code + '" data-max="' + sub.bobot + '" value="' + currentSubScore + '" placeholder="0">' +
+                      (CAN_INPUT_DAERAH ?
+                        '<input type="number" step="0.001" min="0" max="' + sub.bobot + '" class="input-bobot-cell" data-code="' + sub.code + '" data-max="' + sub.bobot + '" value="' + currentSubScore + '" placeholder="0">' :
+                        '<span class="badge-score-readonly" title="Nilai Capaian Daerah">' + (currentSubScore !== "" && currentSubScore !== null ? numFmt(currentSubScore) : '<span style="color:#94a3b8;">-</span>') + '</span>'
+                      ) +
                     '</td>' +
                     '<td class="col-opsi-aksi">' +
-                      (IS_VERIFIKATOR ?
+                      (CAN_VERIFY ?
                         renderVerifikatorActionButton(sub.code, savedScoreSub) :
-                        '<button type="button" class="btn-action-detail ' + (hasSubScore ? 'has-score' : '') + '" data-code="' + sub.code + '" title="Buka lembar kerja penilaian detail">' +
-                          '<i class="fa ' + (hasSubScore ? 'fa-check-square' : 'fa-pencil-square-o') + '"></i> ' +
-                          (hasSubScore ? 'Detail (' + numFmt(savedScoreSub.bobot_capaian) + ')' : 'Detail Penilaian') +
-                        '</button>'
+                        (IS_READONLY ?
+                          '<button type="button" class="btn-action-detail ' + (hasSubScore ? 'has-score' : '') + '" data-code="' + sub.code + '" title="Lihat rincian lembar kerja penilaian">' +
+                            '<i class="fa fa-eye"></i> ' +
+                            (hasSubScore ? 'Lihat (' + numFmt(savedScoreSub.bobot_capaian) + ')' : 'Lihat Detail') +
+                          '</button>' :
+                          '<button type="button" class="btn-action-detail ' + (hasSubScore ? 'has-score' : '') + '" data-code="' + sub.code + '" title="Buka lembar kerja penilaian detail">' +
+                            '<i class="fa ' + (hasSubScore ? 'fa-check-square' : 'fa-pencil-square-o') + '"></i> ' +
+                            (hasSubScore ? 'Detail (' + numFmt(savedScoreSub.bobot_capaian) + ')' : 'Detail Penilaian') +
+                          '</button>'
+                        )
                       ) +
                     '</td>' +
                     '<td class="col-verifikator">' + verifSubHtml + '</td>';
@@ -12767,7 +12848,7 @@ function collectDetailJson_Pilar2(code, json) {
 
   // Open Modal Detail
   function openDetailModal(code, isVerifMode){
-    if (isVerifMode === undefined) isVerifMode = IS_VERIFIKATOR;
+    if (isVerifMode === undefined) isVerifMode = CAN_VERIFY;
     var item = itemMap[code];
     if (!item) return;
 
@@ -13196,6 +13277,21 @@ function collectDetailJson_Pilar2(code, json) {
     syncExcelScoreUI(modalBobotInput.value, item.bobot);
     updateExcelLinkPreview(saved.bukti_dukung || "");
 
+    if (IS_READONLY) {
+      if (modalBobotInput) modalBobotInput.disabled = true;
+      if (verifDecisionPanel) verifDecisionPanel.style.display = 'none';
+      if (modalExcelTitleWrap) {
+        modalExcelTitleWrap.innerHTML = ' <i class="fa fa-eye" style="color:#0284c7;"></i> IPPD Daerah - Lembar Kerja Evaluasi (Hanya Lihat) [<span id="excelPointBadge">POIN ' + code + '</span>]';
+      }
+      setTimeout(function(){
+        $('#modalDynamicWorksheet input, #modalDynamicWorksheet select, #modalDynamicWorksheet textarea').prop('disabled', true);
+      }, 50);
+    } else if (CAN_VERIFY) {
+      setTimeout(function(){
+        $('#modalDynamicWorksheet input, #modalDynamicWorksheet select, #modalDynamicWorksheet textarea').prop('disabled', true);
+      }, 50);
+    }
+
     modalDetail.classList.add("open");
     document.body.style.overflow = "hidden";
   }
@@ -13207,6 +13303,10 @@ function collectDetailJson_Pilar2(code, json) {
 
   // Save Single Item from Modal
   function saveModalDetail(){
+    if (!CAN_INPUT_DAERAH){
+      showToast("Akses ditolak: Pengisian penilaian IPPD hanya dapat dilakukan oleh Akun Daerah.", true);
+      return;
+    }
     var code = modalItemCode.value;
     if (!code) return;
 
@@ -13270,6 +13370,10 @@ function collectDetailJson_Pilar2(code, json) {
 
   // Save All Scores in Table
   function saveAllScores(){
+    if (!CAN_INPUT_DAERAH){
+      showToast("Akses ditolak: Pengisian penilaian IPPD hanya dapat dilakukan oleh Akun Daerah.", true);
+      return;
+    }
     var btn = document.getElementById("btnSaveAll");
     btn.disabled = true;
     btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Menyimpan...';
@@ -14399,13 +14503,24 @@ function collectDetailJson_Pilar2(code, json) {
 
   // Submit Verifikasi or Perbaiki
   function submitVerifikasi(action){
-    if (!IS_ROLE_4 && !IS_VERIFIKATOR){
+    if (!CAN_VERIFY){
       showToast("Akses ditolak: Hanya akun verifikator yang dapat memverifikasi.", true);
       return;
     }
 
     var code = modalItemCode ? modalItemCode.value : "";
     if (!code) return;
+
+    var savedInd = SCORES_MAP[code] || {};
+    if (savedInd.bobot_capaian === null || savedInd.bobot_capaian === undefined || savedInd.bobot_capaian === "") {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Belum Diisi Daerah',
+        text: 'Indikator ini belum diisi oleh Akun Daerah sehingga belum dapat diverifikasi.',
+        confirmButtonColor: '#00c292'
+      });
+      return;
+    }
 
     var item = itemMap[code];
     var maxVal = item ? item.bobot : 100;
