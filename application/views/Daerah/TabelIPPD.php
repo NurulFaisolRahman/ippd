@@ -8358,7 +8358,20 @@ function getPilar2Auto(code) {
 function getAutoScore_2_a_1_a(d) {
   d = d || {};
   var auto = getPilar2Auto('2.a.1.a');
-  var rawRows = (d.rows && d.rows.length > 0) ? d.rows : ((auto.rows && auto.rows.length > 0) ? auto.rows : MASTER_PILAR2_2A1A);
+  var baseRows = (auto.rows && auto.rows.length > 0) ? auto.rows : (typeof MASTER_PILAR2_2A1A !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2A1A)) : []);
+  var rawRows = [];
+  if (baseRows && baseRows.length > 0) {
+    baseRows.forEach(function(br, bIdx) {
+      var r = Object.assign({}, br);
+      if (d.rows && d.rows[bIdx]) {
+        if (d.rows[bIdx].nilai_keselarasan !== undefined) r.nilai_keselarasan = d.rows[bIdx].nilai_keselarasan;
+        if (d.rows[bIdx].catatan !== undefined) r.catatan = d.rows[bIdx].catatan;
+      }
+      rawRows.push(r);
+    });
+  } else if (d.rows && d.rows.length > 0) {
+    rawRows = d.rows;
+  }
   var totalRows = rawRows.length || 15;
   var matchedCount = 0;
   rawRows.forEach(function(r) {
@@ -8523,7 +8536,29 @@ function updateScore_2_a_1_a(maxBobot) {
 function getAutoScore_2_a_1_b(d) {
   d = d || {};
   var auto = getPilar2Auto('2.a.1.b');
-  var groups = (d.groups && d.groups.length > 0) ? d.groups : ((auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2A1B !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2A1B)) : []));
+  var baseGroups = (auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2A1B !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2A1B)) : []);
+  var groups = [];
+  if (d.groups && d.groups.length > 0) {
+    groups = d.groups;
+  } else if (baseGroups && baseGroups.length > 0) {
+    var flatSaved = (d.rows && Array.isArray(d.rows)) ? d.rows : [];
+    var rowCounter = 0;
+    baseGroups.forEach(function(bg) {
+      var g = Object.assign({}, bg);
+      if (bg.perms && Array.isArray(bg.perms)) {
+        g.perms = bg.perms.map(function(bp) {
+          var p = Object.assign({}, bp);
+          if (flatSaved[rowCounter]) {
+            if (flatSaved[rowCounter].nilai_keselarasan !== undefined) p.nilai_keselarasan = flatSaved[rowCounter].nilai_keselarasan;
+            if (flatSaved[rowCounter].catatan !== undefined) p.catatan = flatSaved[rowCounter].catatan;
+          }
+          rowCounter++;
+          return p;
+        });
+      }
+      groups.push(g);
+    });
+  }
   var totalRows = 0;
   var matchedCount = 0;
 
@@ -8707,7 +8742,29 @@ function updateScore_2_a_1_b(maxBobot) {
 function getAutoScore_2_a_1_c(d) {
   d = d || {};
   var auto = getPilar2Auto('2.a.1.c');
-  var groups = (d.groups && d.groups.length > 0) ? d.groups : ((auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2A1C !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2A1C)) : []));
+  var baseGroups = (auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2A1C !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2A1C)) : []);
+  var groups = [];
+  if (d.groups && d.groups.length > 0) {
+    groups = d.groups;
+  } else if (baseGroups && baseGroups.length > 0) {
+    var flatSaved = (d.rows && Array.isArray(d.rows)) ? d.rows : [];
+    var rowCounter = 0;
+    baseGroups.forEach(function(bg) {
+      var g = Object.assign({}, bg);
+      if (bg.pds && Array.isArray(bg.pds)) {
+        g.pds = bg.pds.map(function(bp) {
+          var p = Object.assign({}, bp);
+          if (flatSaved[rowCounter]) {
+            if (flatSaved[rowCounter].nilai_keselarasan !== undefined) p.nilai_keselarasan = flatSaved[rowCounter].nilai_keselarasan;
+            if (flatSaved[rowCounter].catatan !== undefined) p.catatan = flatSaved[rowCounter].catatan;
+          }
+          rowCounter++;
+          return p;
+        });
+      }
+      groups.push(g);
+    });
+  }
   var totalRows = 0;
   var matchedCount = 0;
 
@@ -9042,7 +9099,20 @@ function updateScore_2_a_2_a(maxBobot) {
 function getAutoScore_2_a_2_b(d) {
   d = d || {};
   var auto = getPilar2Auto('2.a.2.b');
-  var rows = extractRows2a2(d, typeof MASTER_PILAR2_2A2B !== 'undefined' ? MASTER_PILAR2_2A2B : []);
+  var baseRows = extractRows2a2({}, typeof MASTER_PILAR2_2A2B !== 'undefined' ? MASTER_PILAR2_2A2B : []);
+  var rows = [];
+  if (baseRows && baseRows.length > 0) {
+    baseRows.forEach(function(br, bIdx) {
+      var r = Object.assign({}, br);
+      if (d.rows && d.rows[bIdx]) {
+        if (d.rows[bIdx].nilai_keselarasan !== undefined) r.nilai_keselarasan = d.rows[bIdx].nilai_keselarasan;
+        if (d.rows[bIdx].catatan !== undefined) r.catatan = d.rows[bIdx].catatan;
+      }
+      rows.push(r);
+    });
+  } else if (d.rows && d.rows.length > 0) {
+    rows = d.rows;
+  }
   var totalRows = rows.length || 59;
   var matchedCount = 0;
 
@@ -9213,7 +9283,29 @@ function updateScore_2_a_2_b(maxBobot) {
 function getAutoScore_2_a_3_a(d) {
   d = d || {};
   var auto = getPilar2Auto('2.a.3.a');
-  var groups = (d.groups && d.groups.length > 0) ? d.groups : ((auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2A3A !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2A3A)) : []));
+  var baseGroups = (auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2A3A !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2A3A)) : []);
+  var groups = [];
+  if (d.groups && d.groups.length > 0) {
+    groups = d.groups;
+  } else if (baseGroups && baseGroups.length > 0) {
+    var flatSaved = (d.rows && Array.isArray(d.rows)) ? d.rows : [];
+    var rowCounter = 0;
+    baseGroups.forEach(function(bg) {
+      var g = Object.assign({}, bg);
+      if (bg.programs && Array.isArray(bg.programs)) {
+        g.programs = bg.programs.map(function(bp) {
+          var p = Object.assign({}, bp);
+          if (flatSaved[rowCounter]) {
+            if (flatSaved[rowCounter].nilai_keselarasan !== undefined) p.nilai_keselarasan = flatSaved[rowCounter].nilai_keselarasan;
+            if (flatSaved[rowCounter].catatan !== undefined) p.catatan = flatSaved[rowCounter].catatan;
+          }
+          rowCounter++;
+          return p;
+        });
+      }
+      groups.push(g);
+    });
+  }
   var totalItems = 0;
   var matchedCount = 0;
 
@@ -9400,7 +9492,28 @@ function updateScore_2_a_3_a(maxBobot) {
 function getAutoScore_2_a_3_b(d) {
   d = d || {};
   var auto = getPilar2Auto('2.a.3.b');
-  var groups = (d.groups && d.groups.length > 0) ? d.groups : ((auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2A3B !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2A3B)) : []));
+  var baseGroups = (auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2A3B !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2A3B)) : []);
+  var groups = [];
+  if (d.groups && d.groups.length > 0) {
+    groups = d.groups;
+  } else if (baseGroups && baseGroups.length > 0) {
+    var flatSaved = (d.rows && Array.isArray(d.rows)) ? d.rows : [];
+    var rowCounter = 0;
+    baseGroups.forEach(function(bg) {
+      var g = Object.assign({}, bg);
+      var pList = bg.prog_indicators || bg.indicators || [];
+      g.prog_indicators = pList.map(function(bp) {
+        var p = Object.assign({}, bp);
+        if (flatSaved[rowCounter]) {
+          if (flatSaved[rowCounter].nilai_keselarasan !== undefined) p.nilai_keselarasan = flatSaved[rowCounter].nilai_keselarasan;
+          if (flatSaved[rowCounter].catatan !== undefined) p.catatan = flatSaved[rowCounter].catatan;
+        }
+        rowCounter++;
+        return p;
+      });
+      groups.push(g);
+    });
+  }
   var totalItems = 0;
   var matchedCount = 0;
 
@@ -9580,7 +9693,29 @@ function updateScore_2_a_3_b(maxBobot) {
 function getAutoScore_2_b_1(d) {
   d = d || {};
   var auto = getPilar2Auto('2.b.1');
-  var groups = (d.groups && d.groups.length > 0) ? d.groups : ((auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2B1 !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2B1)) : []));
+  var baseGroups = (auto.groups && auto.groups.length > 0) ? auto.groups : (typeof MASTER_PILAR2_2B1 !== 'undefined' ? JSON.parse(JSON.stringify(MASTER_PILAR2_2B1)) : []);
+  var groups = [];
+  if (d.groups && d.groups.length > 0) {
+    groups = d.groups;
+  } else if (baseGroups && baseGroups.length > 0) {
+    var flatSaved = (d.rows && Array.isArray(d.rows)) ? d.rows : [];
+    var rowCounter = 0;
+    baseGroups.forEach(function(bg) {
+      var g = Object.assign({}, bg);
+      if (bg.inovasi_list && Array.isArray(bg.inovasi_list)) {
+        g.inovasi_list = bg.inovasi_list.map(function(bi) {
+          var inv = Object.assign({}, bi);
+          if (flatSaved[rowCounter]) {
+            if (flatSaved[rowCounter].nilai_keselarasan !== undefined) inv.nilai_keselarasan = flatSaved[rowCounter].nilai_keselarasan;
+            if (flatSaved[rowCounter].catatan !== undefined) inv.catatan = flatSaved[rowCounter].catatan;
+          }
+          rowCounter++;
+          return inv;
+        });
+      }
+      groups.push(g);
+    });
+  }
   var totalRows = 0;
   var matchedCount = 0;
 
