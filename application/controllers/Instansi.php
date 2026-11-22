@@ -33617,7 +33617,24 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'catatan' => 'Otomatis ditarik dari /Daerah/CascadingPermasalahan (' . $matched_2a1a . '/' . $total_2a1a . ' permasalahan memiliki keterkaitan dengan hasil evaluasi)'
         ];
         if (empty($rows_2a1a)) {
-            $autoData_2_a_1_a = (!empty($pilar2Defaults['AutoData_2_a_1_a']) ? $pilar2Defaults['AutoData_2_a_1_a'] : []);
+            if ($KodeWilayah === '35.10' && !empty($pilar2Defaults['AutoData_2_a_1_a'])) {
+                $autoData_2_a_1_a = $pilar2Defaults['AutoData_2_a_1_a'];
+            } else {
+                $autoData_2_a_1_a = [
+                    'rows' => [],
+                    'total_rows' => 0,
+                    'matched_count' => 0,
+                    'pct_matched' => 0,
+                    'keselarasan_terbobot' => 0.0,
+                    'kriteria' => 'A',
+                    'score' => 0.0,
+                    'opsi_aksi' => '<= 25%',
+                    'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
+                    'halaman' => '',
+                    'tabel' => '',
+                    'catatan' => 'Belum ada data evaluasi permasalahan daerah pada menu /Daerah/CascadingPermasalahan untuk ' . $namaWilRkpd
+                ];
+            }
         }
 
         // =========================================================================
@@ -33684,7 +33701,24 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'catatan' => 'Otomatis ditarik dari /Daerah/CascadingPermasalahan (' . $matched_perm_2a1b . '/' . $total_perm_2a1b . ' permasalahan selaras dengan Prioritas Pembangunan Daerah)'
         ];
         if (empty($rows_2a1b) || $total_perm_2a1b == 0) {
-            $autoData_2_a_1_b = (!empty($pilar2Defaults['AutoData_2_a_1_b']) ? $pilar2Defaults['AutoData_2_a_1_b'] : []);
+            if ($KodeWilayah === '35.10' && !empty($pilar2Defaults['AutoData_2_a_1_b'])) {
+                $autoData_2_a_1_b = $pilar2Defaults['AutoData_2_a_1_b'];
+            } else {
+                $autoData_2_a_1_b = [
+                    'groups' => [],
+                    'total_rows' => 0,
+                    'matched_count' => 0,
+                    'pct_matched' => 0,
+                    'keselarasan_terbobot' => 0.0,
+                    'kriteria' => 'A',
+                    'score' => 0.0,
+                    'opsi_aksi' => 'Kesesuaian <= 25%',
+                    'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
+                    'halaman' => '',
+                    'tabel' => '',
+                    'catatan' => 'Belum ada data prioritas dan permasalahan daerah pada menu /Daerah/CascadingPermasalahan untuk ' . $namaWilRkpd
+                ];
+            }
         }
 
         // =========================================================================
@@ -33754,7 +33788,24 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'catatan' => 'Otomatis ditarik dari /Daerah/CascadingPermasalahan (' . $matched_isu_rel_2a1c . '/' . $total_isu_rel_2a1c . ' relasi Isu Strategis selaras dengan Prioritas Pembangunan Daerah)'
         ];
         if (empty($rows_2a1c) || $total_isu_rel_2a1c == 0) {
-            $autoData_2_a_1_c = (!empty($pilar2Defaults['AutoData_2_a_1_c']) ? $pilar2Defaults['AutoData_2_a_1_c'] : []);
+            if ($KodeWilayah === '35.10' && !empty($pilar2Defaults['AutoData_2_a_1_c'])) {
+                $autoData_2_a_1_c = $pilar2Defaults['AutoData_2_a_1_c'];
+            } else {
+                $autoData_2_a_1_c = [
+                    'groups' => [],
+                    'total_rows' => 0,
+                    'matched_count' => 0,
+                    'pct_matched' => 0,
+                    'keselarasan_terbobot' => 0.0,
+                    'kriteria' => 'A',
+                    'score' => 0.0,
+                    'opsi_aksi' => 'Penyusunan <= 25%',
+                    'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
+                    'halaman' => '',
+                    'tabel' => '',
+                    'catatan' => 'Belum ada data isu strategis dan prioritas daerah pada menu /Daerah/CascadingPermasalahan untuk ' . $namaWilRkpd
+                ];
+            }
         }
 
         // =========================================================================
@@ -33781,19 +33832,22 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             }
             $qSas = $this->db->order_by('sp.id ASC, si.id ASC, ind.id ASC')->get()->result_array();
 
-            if (empty($qSas)) {
-                $qSas = $this->db->select('
-                    sp.id as prioritas_row_id, sp.prioritas_pembangunan,
-                    si.id as isu_row_id, si.isu_strategis,
-                    ind.id as ind_id, ind.indikator, ind.realisasi as score_indikator
-                ')
-                ->from('rkpd_sasaran_prioritas sp')
-                ->join('rkpd_sasaran_isu si', 'si.prioritas_id = sp.id', 'inner')
-                ->join('rkpd_sasaran_daerah sd', 'sd.isu_id = si.id', 'left')
-                ->join('rkpd_sasaran_indikator ind', 'ind.sasaran_id = sd.id', 'inner')
-                ->where('sp.deleted_at IS NULL')
-                ->order_by('sp.id ASC, si.id ASC, ind.id ASC')
+            if (empty($qSas) && $this->db->table_exists('sasaranrpjmd') && $this->db->table_exists('indikator_sasaran')) {
+                $targetCol = ($this->db->field_exists('target_' . $tahun, 'indikator_sasaran')) ? ('ind.target_' . $tahun) : (($this->db->field_exists('target_2026', 'indikator_sasaran')) ? 'ind.target_2026' : "'100'");
+                $rpjmdSas = $this->db->select("
+                    s.Id as prioritas_row_id, s.Sasaran as prioritas_pembangunan,
+                    s.Id as isu_row_id, s.Sasaran as isu_strategis,
+                    ind.id as ind_id, ind.indikator, {$targetCol} as score_indikator
+                ", FALSE)
+                ->from('sasaranrpjmd s')
+                ->join('indikator_sasaran ind', 'ind.sasaran_id = s.Id AND ind.kodewilayah = s.KodeWilayah AND ind.deleted_at IS NULL', 'inner')
+                ->where('s.KodeWilayah', $KodeWilayah)
+                ->where('s.deleted_at IS NULL')
+                ->order_by('s.Id ASC, ind.id ASC')
                 ->get()->result_array();
+                if (!empty($rpjmdSas)) {
+                    $qSas = $rpjmdSas;
+                }
             }
 
             $groupedSas = [];
@@ -33844,11 +33898,14 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
             'halaman' => '',
             'tabel' => '',
-            'catatan' => 'Otomatis ditarik dari /Daerah/SasaranPembangunanDaerah (Tersedia ' . $total_ind_count . ' indikator sasaran untuk Prioritas dan Isu Strategis Daerah)'
+            'catatan' => $total_ind_count > 0 
+                ? ('Otomatis ditarik dari /Daerah/SasaranPembangunanDaerah (Tersedia ' . $total_ind_count . ' indikator sasaran untuk Prioritas dan Isu Strategis Daerah)')
+                : ('Belum ada data sasaran dan indikator pembangunan daerah pada menu /Daerah/SasaranPembangunanDaerah untuk ' . $namaWilRkpd)
         ];
 
         // 2.a.2.b: Tingkat Kesesuaian Sasaran Indikator (Bobot 8.00)
-        if ($pct_2a2b >= 75.0) { $crit_2a2b = 'D'; $score_2a2b = 8.0; $aksi_2a2b = '=> 75%'; }
+        if ($total_ind_count == 0) { $crit_2a2b = 'A'; $score_2a2b = 0.0; $aksi_2a2b = '=< 25%'; }
+        elseif ($pct_2a2b >= 75.0) { $crit_2a2b = 'D'; $score_2a2b = 8.0; $aksi_2a2b = '=> 75%'; }
         elseif ($pct_2a2b >= 50.0) { $crit_2a2b = 'C'; $score_2a2b = 6.0; $aksi_2a2b = '50% - 75%'; }
         elseif ($pct_2a2b >= 25.0) { $crit_2a2b = 'B'; $score_2a2b = 4.0; $aksi_2a2b = '25% - 50%'; }
         else { $crit_2a2b = 'A'; $score_2a2b = 2.0; $aksi_2a2b = '=< 25%'; }
@@ -33860,12 +33917,14 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'pct_matched' => $pct_2a2b,
             'keselarasan_terbobot' => $score_terbobot_2a2b,
             'kriteria' => $crit_2a2b,
-            'score' => round($score_terbobot_2a2b, 2),
+            'score' => $total_ind_count > 0 ? round($score_terbobot_2a2b, 2) : 0.0,
             'opsi_aksi' => $aksi_2a2b,
             'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
             'halaman' => '',
             'tabel' => '',
-            'catatan' => 'Otomatis ditarik dari /Daerah/SasaranPembangunanDaerah (' . $matched_ind_count . '/' . $total_ind_count . ' indikator sasaran selaras, ' . number_format($pct_2a2b, 2) . '%, Rata-rata Terbobot: ' . number_format($score_terbobot_2a2b, 2) . ')'
+            'catatan' => $total_ind_count > 0
+                ? ('Otomatis ditarik dari /Daerah/SasaranPembangunanDaerah (' . $matched_ind_count . '/' . $total_ind_count . ' indikator sasaran selaras, ' . number_format($pct_2a2b, 2) . '%, Rata-rata Terbobot: ' . number_format($score_terbobot_2a2b, 2) . ')')
+                : ('Belum ada data sasaran dan indikator pembangunan daerah pada menu /Daerah/SasaranPembangunanDaerah untuk ' . $namaWilRkpd)
         ];
 
         // =========================================================================
@@ -33883,9 +33942,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             }
             $pRows = $this->db->order_by('id ASC')->get('rkpd_prioritas_pembangunan')->result_array();
 
-            if (empty($pRows)) {
-                $pRows = $this->db->where('deleted_at IS NULL')->order_by('id ASC')->get('rkpd_prioritas_pembangunan')->result_array();
-            }
+            // Jangan fallback query tanpa kode_wilayah agar data daerah lain tidak tertampil
 
             // Lookup map nomenklatur resmi
             $isProvinsi = (strlen($KodeWilayah) <= 2 && !empty($KodeWilayah));
@@ -34009,7 +34066,8 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         $pct_2a3a = $total_prioritas_2a3a > 0 ? ($terjabarkan_prioritas_2a3a / $total_prioritas_2a3a) * 100 : 0;
         $score_terbobot_2a3a = round(($pct_2a3a / 100) * 8.5, 3);
 
-        if ($pct_2a3a >= 100.0) { $crit_2a3a = 'E'; $score_2a3a = 8.50; $aksi_2a3a = '100% Seluruh Prioritas Daerah dijabarkan menjadi Program Prioritas'; }
+        if ($total_prioritas_2a3a == 0) { $crit_2a3a = 'A'; $score_2a3a = 0.0; $aksi_2a3a = 'Dijabarkan <= 25%'; }
+        elseif ($pct_2a3a >= 100.0) { $crit_2a3a = 'E'; $score_2a3a = 8.50; $aksi_2a3a = '100% Seluruh Prioritas Daerah dijabarkan menjadi Program Prioritas'; }
         elseif ($pct_2a3a >= 75.0) { $crit_2a3a = 'D'; $score_2a3a = 8.50; $aksi_2a3a = 'Dijabarkan => 75%'; }
         elseif ($pct_2a3a > 50.0) { $crit_2a3a = 'C'; $score_2a3a = 6.375; $aksi_2a3a = 'Dijabarkan > 50% s/d <= 75%'; }
         elseif ($pct_2a3a > 25.0) { $crit_2a3a = 'B'; $score_2a3a = 4.25; $aksi_2a3a = 'Dijabarkan > 25% s/d <= 50%'; }
@@ -34022,14 +34080,16 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'total_rows' => $total_progs_2a3a,
             'matched_count' => $matched_progs_2a3a,
             'pct_matched' => $pct_2a3a,
-            'keselarasan_terbobot' => $score_terbobot_2a3a,
+            'keselarasan_terbobot' => $total_prioritas_2a3a > 0 ? $score_terbobot_2a3a : 0.0,
             'kriteria' => $crit_2a3a,
             'score' => $score_2a3a,
             'opsi_aksi' => $aksi_2a3a,
             'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
-            'halaman' => 'Bab IV',
-            'tabel' => 'Tabel Program dan Kegiatan Prioritas Daerah RKPD ' . $tahun,
-            'catatan' => 'Otomatis ditarik secara dinamis dari /Daerah/ProgramKegiatanPrioritas (' . $terjabarkan_prioritas_2a3a . '/' . $total_prioritas_2a3a . ' Prioritas Pembangunan Daerah dijabarkan ke ' . $matched_progs_2a3a . ' Program Prioritas)'
+            'halaman' => $total_prioritas_2a3a > 0 ? 'Bab IV' : '',
+            'tabel' => $total_prioritas_2a3a > 0 ? ('Tabel Program dan Kegiatan Prioritas Daerah RKPD ' . $tahun) : '',
+            'catatan' => $total_prioritas_2a3a > 0
+                ? ('Otomatis ditarik secara dinamis dari /Daerah/ProgramKegiatanPrioritas (' . $terjabarkan_prioritas_2a3a . '/' . $total_prioritas_2a3a . ' Prioritas Pembangunan Daerah dijabarkan ke ' . $matched_progs_2a3a . ' Program Prioritas)')
+                : ('Belum ada data prioritas pembangunan daerah pada menu /Daerah/ProgramKegiatanPrioritas untuk ' . $namaWilRkpd)
         ];
 
         // =========================================================================
@@ -34051,16 +34111,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                 ->order_by('p.Id ASC, pi.Id ASC')
                 ->get()->result_array();
 
-            if (empty($raw_rpjmd_progs)) {
-                $raw_rpjmd_progs = $this->db->select('p.Id as outcome_id, p.sasaran_id, p.Outcome, pi.Id as ind_prog_id, pi.Indikator, pi.KodeProgram, pi.NamaProgram')
-                    ->from('program_prioritas_rpjmd p')
-                    ->join('program_prioritas_rpjmd_indikator pi', 'pi.outcome_id = p.Id AND pi.deleted_at IS NULL', 'inner')
-                    ->where('p.deleted_at IS NULL')
-                    ->where('pi.Indikator IS NOT NULL')
-                    ->where('TRIM(pi.Indikator) !=', '')
-                    ->order_by('p.Id ASC, pi.Id ASC')
-                    ->get()->result_array();
-            }
+            // Jangan fallback query tanpa KodeWilayah agar data daerah lain tidak tertampil
 
             $rpjmdGroupMap = [];
             foreach ($raw_rpjmd_progs as $rp) {
@@ -34077,6 +34128,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                     ->join('rkpd_sasaran_isu si', 'si.prioritas_id = sp.id AND si.deleted_at IS NULL', 'inner')
                     ->join('rkpd_sasaran_daerah sd', 'sd.isu_id = si.id AND sd.deleted_at IS NULL', 'inner')
                     ->join('rkpd_sasaran_indikator ind', 'ind.sasaran_id = sd.id AND ind.deleted_at IS NULL', 'inner')
+                    ->where('sp.kode_wilayah', $KodeWilayah)
                     ->where('sp.deleted_at IS NULL')
                     ->order_by('sp.id ASC, sd.id ASC, ind.id ASC')
                     ->get()->result_array();
@@ -34135,7 +34187,8 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         $pct_2a3b = $total_ind_2a3b > 0 ? ($matched_ind_2a3b / $total_ind_2a3b) * 100 : 0;
         $score_terbobot_2a3b = ($pct_2a3b / 100) * 8.5;
 
-        if ($pct_2a3b >= 75.0) { $crit_2a3b = 'D'; $score_2a3b = 8.50; $aksi_2a3b = '=> 75%'; }
+        if ($total_ind_2a3b == 0) { $crit_2a3b = 'A'; $score_2a3b = 0.0; $aksi_2a3b = '=< 25%'; }
+        elseif ($pct_2a3b >= 75.0) { $crit_2a3b = 'D'; $score_2a3b = 8.50; $aksi_2a3b = '=> 75%'; }
         elseif ($pct_2a3b >= 50.0) { $crit_2a3b = 'C'; $score_2a3b = 6.375; $aksi_2a3b = '50% - 75%'; }
         elseif ($pct_2a3b >= 25.0) { $crit_2a3b = 'B'; $score_2a3b = 4.25; $aksi_2a3b = '25% - 50%'; }
         else { $crit_2a3b = 'A'; $score_2a3b = 2.125; $aksi_2a3b = '=< 25%'; }
@@ -34149,14 +34202,16 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'matched_count' => $matched_ind_2a3b,
             'matched_rows' => $matched_ind_2a3b,
             'pct_matched' => $pct_2a3b,
-            'keselarasan_terbobot' => $score_terbobot_2a3b,
+            'keselarasan_terbobot' => $total_ind_2a3b > 0 ? $score_terbobot_2a3b : 0.0,
             'kriteria' => $crit_2a3b,
             'score' => $score_2a3b,
             'opsi_aksi' => $aksi_2a3b,
             'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
-            'halaman' => 'Bab IV',
-            'tabel' => 'Tabel Sasaran dan Program Prioritas Daerah RKPD ' . $tahun,
-            'catatan' => 'Otomatis ditarik secara dinamis dari /Daerah/SasaranPembangunanDaerah dan /Daerah/ProgramPrioritasRPJMD (' . $matched_ind_2a3b . '/' . $total_ind_2a3b . ' indikator kinerja program prioritas selaras, ' . number_format($pct_2a3b, 1) . '%)'
+            'halaman' => $total_ind_2a3b > 0 ? 'Bab IV' : '',
+            'tabel' => $total_ind_2a3b > 0 ? ('Tabel Sasaran dan Program Prioritas Daerah RKPD ' . $tahun) : '',
+            'catatan' => $total_ind_2a3b > 0
+                ? ('Otomatis ditarik secara dinamis dari /Daerah/SasaranPembangunanDaerah dan /Daerah/ProgramPrioritasRPJMD (' . $matched_ind_2a3b . '/' . $total_ind_2a3b . ' indikator kinerja program prioritas selaras, ' . number_format($pct_2a3b, 1) . '%)')
+                : ('Belum ada data sasaran dan program prioritas pada menu /Daerah/ProgramPrioritasRPJMD untuk ' . $namaWilRkpd)
         ];
 
         // =========================================================================
@@ -34174,18 +34229,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                 ->order_by('urutan ASC, id ASC')
                 ->get('rkpd_inovasi_daerah')->result_array();
 
-            if (empty($raw_inv)) {
-                $raw_inv = $this->db->where('kode_wilayah', '35.10')
-                    ->where('deleted_at IS NULL')
-                    ->order_by('urutan ASC, id ASC')
-                    ->get('rkpd_inovasi_daerah')->result_array();
-                if (empty($raw_inv)) {
-                    $raw_inv = $this->db->where('deleted_at IS NULL')
-                        ->order_by('urutan ASC, id ASC')
-                        ->limit(58)
-                        ->get('rkpd_inovasi_daerah')->result_array();
-                }
-            }
+            // Jangan fallback ke 35.10 agar data daerah tidak tercampur
 
             foreach ($raw_inv as $ri) {
                 $pText = trim($ri['permasalahan']);
@@ -34262,9 +34306,11 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'score' => $score_2b1,
             'opsi_aksi' => $aksi_2b1,
             'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
-            'halaman' => 'Bab IV',
-            'tabel' => 'Tabel Permasalahan dan Inovasi Daerah RKPD ' . $tahun,
-            'catatan' => 'Terdapat Keterkaitan permasalahan daerah (kebutuhan daerah) dengan Inovasi Daerah (' . $matched_inov_2b1 . '/' . $total_inov_2b1 . ' inovasi daerah selaras menjawab ' . $total_perm_2b1 . ' permasalahan daerah)'
+            'halaman' => $total_inov_2b1 > 0 ? 'Bab IV' : '',
+            'tabel' => $total_inov_2b1 > 0 ? ('Tabel Permasalahan dan Inovasi Daerah RKPD ' . $tahun) : '',
+            'catatan' => $total_inov_2b1 > 0
+                ? ('Terdapat Keterkaitan permasalahan daerah (kebutuhan daerah) dengan Inovasi Daerah (' . $matched_inov_2b1 . '/' . $total_inov_2b1 . ' inovasi daerah selaras menjawab ' . $total_perm_2b1 . ' permasalahan daerah)')
+                : ('Belum ada data inovasi daerah pada menu /Daerah/InovasiDaerah untuk ' . $namaWilRkpd)
         ];
 
         // =========================================================================
@@ -34283,24 +34329,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                 ->order_by('urutan ASC, id ASC')
                 ->get()->result_array();
 
-            if (empty($raw_inovasi_2b2)) {
-                $raw_inovasi_2b2 = $this->db->select('id, inovasi_daerah, output, outcome, nilai_keselarasan, keterangan')
-                    ->from('rkpd_inovasi_daerah')
-                    ->where('kode_wilayah', '35.10')
-                    ->where('deleted_at IS NULL')
-                    ->where("inovasi_daerah != '' AND inovasi_daerah != '-'")
-                    ->order_by('urutan ASC, id ASC')
-                    ->get()->result_array();
-                if (empty($raw_inovasi_2b2)) {
-                    $raw_inovasi_2b2 = $this->db->select('id, inovasi_daerah, output, outcome, nilai_keselarasan, keterangan')
-                        ->from('rkpd_inovasi_daerah')
-                        ->where('deleted_at IS NULL')
-                        ->where("inovasi_daerah != '' AND inovasi_daerah != '-'")
-                        ->order_by('urutan ASC, id ASC')
-                        ->limit(58)
-                        ->get()->result_array();
-                }
-            }
+            // Jangan fallback ke 35.10 agar data daerah tidak tertukar
 
             foreach ($raw_inovasi_2b2 as $r) {
                 $invName = trim($r['inovasi_daerah'] ?? '');
@@ -34324,7 +34353,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             }
         }
 
-        $pct_2b2 = $total_2b2 > 0 ? (($matched_2b2 / $total_2b2) * 100) : 100.0;
+        $pct_2b2 = $total_2b2 > 0 ? (($matched_2b2 / $total_2b2) * 100) : 0.0;
 
         if ($total_2b2 == 0) {
             $crit_2b2 = 'A';
@@ -34350,24 +34379,109 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'score' => $score_2b2,
             'opsi_aksi' => $aksi_2b2,
             'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
-            'halaman' => 'Bab IV',
-            'tabel' => 'Tabel Inovasi Daerah, Output dan Outcome RKPD ' . $tahun,
-            'catatan' => 'Terdapat Keterkaitan outcome dengan output inovasi daerah (' . $matched_2b2 . '/' . $total_2b2 . ' inovasi daerah selaras)'
+            'halaman' => $total_2b2 > 0 ? 'Bab IV' : '',
+            'tabel' => $total_2b2 > 0 ? ('Tabel Inovasi Daerah, Output dan Outcome RKPD ' . $tahun) : '',
+            'catatan' => $total_2b2 > 0
+                ? ('Terdapat Keterkaitan outcome dengan output inovasi daerah (' . $matched_2b2 . '/' . $total_2b2 . ' inovasi daerah selaras)')
+                : ('Belum ada data inovasi daerah pada menu /Daerah/InovasiDaerah untuk ' . $namaWilRkpd)
         ];
 
         // =========================================================================
         // --- 3.a.1.a Auto Data Pull: Tersedianya OPD Penanggung Jawab untuk Program Prioritas ---
         // =========================================================================
-        $template_3a1a = $this->get_program_prioritas_3a1a_template();
-        
+        if ($KodeWilayah === '35.10') {
+            $template_3a1a = $this->get_program_prioritas_3a1a_template();
+        } else {
+            // Tarik data program prioritas secara dinamis untuk wilayah bersangkutan
+            $template_3a1a = [];
+            // 1. Cek dari rkpd_prioritas_pembangunan -> rkpd_arah_kebijakan -> rkpd_program_prioritas -> rkpd_subkegiatan_prioritas
+            if ($this->db->table_exists('rkpd_prioritas_pembangunan')) {
+                $dbPrioritasProgs = $this->db->select('pr.kode_program, pr.nama_program, sub.nama_instansi')
+                    ->from('rkpd_prioritas_pembangunan p')
+                    ->join('rkpd_arah_kebijakan a', 'a.prioritas_id = p.id AND a.deleted_at IS NULL', 'inner')
+                    ->join('rkpd_program_prioritas pr', 'pr.arah_id = a.id AND pr.deleted_at IS NULL', 'inner')
+                    ->join('rkpd_kegiatan_prioritas k', 'k.program_id = pr.id AND k.deleted_at IS NULL', 'left')
+                    ->join('rkpd_subkegiatan_prioritas sub', 'sub.kegiatan_id = k.id AND sub.deleted_at IS NULL', 'left')
+                    ->where('p.kode_wilayah', $KodeWilayah)
+                    ->where('p.deleted_at IS NULL')
+                    ->order_by('pr.id ASC')
+                    ->get()->result_array();
+
+                $seenPrg = [];
+                foreach ($dbPrioritasProgs as $dp) {
+                    $pName = trim($dp['nama_program']);
+                    if (empty($pName) || isset($seenPrg[$pName])) continue;
+                    $seenPrg[$pName] = true;
+                    $opdName = (!empty($dp['nama_instansi']) && $dp['nama_instansi'] !== 'BAPPEDA / Perangkat Daerah Terkait') ? trim($dp['nama_instansi']) : '-';
+                    $template_3a1a[] = [
+                        'bidang' => 'PROGRAM PRIORITAS DAERAH',
+                        'prog' => $pName,
+                        'opd' => $opdName,
+                        'nilai_keselarasan' => ($opdName !== '-' && !empty($opdName)) ? 100.00 : 0.00
+                    ];
+                }
+            }
+
+            // 2. Jika belum ada di rkpd_prioritas_pembangunan, tarik secara dinamis dari program_data dan akun_instansi
+            if (empty($template_3a1a) && $this->db->table_exists('program_data')) {
+                $opdMapByUrusan = [];
+                if ($this->db->table_exists('akun_instansi')) {
+                    $aiRows = $this->db->select('nama, urusan_id')
+                        ->where('kodewilayah', $KodeWilayah)
+                        ->where('deleted_at IS NULL')
+                        ->get('akun_instansi')->result_array();
+                    foreach ($aiRows as $ai) {
+                        if (!empty($ai['urusan_id'])) {
+                            $splitU = explode(',', $ai['urusan_id']);
+                            foreach ($splitU as $u) {
+                                $u = trim($u);
+                                if (!empty($u)) {
+                                    $opdMapByUrusan[$u][] = trim($ai['nama']);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                $progRows = $this->db->select('kode_program, nama_program')
+                    ->where('kode_wilayah', $KodeWilayah)
+                    ->where('deleted_at IS NULL')
+                    ->order_by('kode_program ASC')
+                    ->get('program_data')->result_array();
+
+                $seenPrg = [];
+                foreach ($progRows as $pr) {
+                    $pName = trim($pr['nama_program']);
+                    $kProg = trim($pr['kode_program']);
+                    if (empty($pName) || isset($seenPrg[$pName])) continue;
+                    $seenPrg[$pName] = true;
+
+                    $parts = explode('.', $kProg);
+                    $uKey = (count($parts) >= 2) ? ($parts[0] . '.' . $parts[1]) : $parts[0];
+                    $matchedOpds = isset($opdMapByUrusan[$uKey]) ? array_unique($opdMapByUrusan[$uKey]) : [];
+                    $opdText = !empty($matchedOpds) ? implode(', ', $matchedOpds) : '-';
+
+                    $template_3a1a[] = [
+                        'bidang' => 'BIDANG URUSAN ' . $uKey,
+                        'prog' => $pName,
+                        'opd' => $opdText,
+                        'nilai_keselarasan' => ($opdText !== '-' && !empty($opdText)) ? 100.00 : 0.00
+                    ];
+                }
+            }
+        }
+
         // Tarik data dinamis dari /Daerah/ProgramKegiatanPrioritas
         $dbProgramMap = [];
         if ($this->db->table_exists('rkpd_program_prioritas')) {
             $dbPrograms = $this->db->select('pr.id as program_id, pr.kode_program, pr.nama_program, sub.nama_instansi')
-                ->from('rkpd_program_prioritas pr')
-                ->join('rkpd_kegiatan_prioritas k', 'k.program_id = pr.id', 'left')
+                ->from('rkpd_prioritas_pembangunan p')
+                ->join('rkpd_arah_kebijakan a', 'a.prioritas_id = p.id AND a.deleted_at IS NULL', 'inner')
+                ->join('rkpd_program_prioritas pr', 'pr.arah_id = a.id AND pr.deleted_at IS NULL', 'inner')
+                ->join('rkpd_kegiatan_prioritas k', 'k.program_id = pr.id AND k.deleted_at IS NULL', 'left')
                 ->join('rkpd_subkegiatan_prioritas sub', 'sub.kegiatan_id = k.id AND sub.deleted_at IS NULL', 'left')
-                ->where('pr.deleted_at IS NULL')
+                ->where('p.kode_wilayah', $KodeWilayah)
+                ->where('p.deleted_at IS NULL')
                 ->order_by('pr.id ASC')
                 ->get()->result_array();
 
@@ -34492,7 +34606,44 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         // =========================================================================
         // --- 3.a.1.b Auto Data Pull: Target Daerah vs IKU Renstra/Renja OPD (Tarik data dari /Daerah/IKDTahunBerjalan) ---
         // =========================================================================
-        $template_3a1b = $this->get_ikd_renja_3a1b_template();
+        if ($KodeWilayah === '35.10') {
+            $template_3a1b = $this->get_ikd_renja_3a1b_template();
+        } else {
+            // Tarik data dinamis dari tabel ikd untuk wilayah bersangkutan
+            $template_3a1b = [];
+            if ($this->db->table_exists('ikd')) {
+                $ikdRows = $this->db->where('kodewilayah', $KodeWilayah)
+                    ->where('deleted_at IS NULL')
+                    ->order_by('id ASC')
+                    ->get('ikd')->result_array();
+                foreach ($ikdRows as $ik) {
+                    $indText = !empty($ik['indikator_sasaran']) ? $ik['indikator_sasaran'] : (!empty($ik['indikator_tujuan']) ? $ik['indikator_tujuan'] : '');
+                    if (empty($indText)) continue;
+
+                    // Target prioritas tahun 2026 (target_2) atau target_1
+                    $targetVal = !empty($ik['target_2']) ? $ik['target_2'] : (!empty($ik['target_1']) ? $ik['target_1'] : '0');
+                    $opdPengampu = !empty($ik['pd_penanggung_jawab']) ? trim($ik['pd_penanggung_jawab']) : '-';
+
+                    $template_3a1b[] = [
+                        'bidang' => !empty($ik['aspek']) ? $ik['aspek'] : 'BIDANG PEMBANGUNAN',
+                        'ind_daerah' => $indText,
+                        'target_daerah' => $targetVal,
+                        'satuan_daerah' => !empty($ik['satuan']) ? $ik['satuan'] : '',
+                        'opd_pengampu' => $opdPengampu,
+                        'opd_renja' => $opdPengampu,
+                        'iku_opd' => '',
+                        'target_opd' => '',
+                        'unit_opd' => !empty($ik['satuan']) ? $ik['satuan'] : '',
+                        'ekspektasi' => 'Besar',
+                        'margin_hitung' => '100.00%',
+                        'margin_ket' => '100.00%',
+                        'nilai_keselarasan' => '0.00%',
+                        'keselarasan_terbobot' => 0.00,
+                        'keterangan' => 'Belum terdapat keselarasan target'
+                    ];
+                }
+            }
+        }
 
         // 1. Cek apakah ada data tersimpan dari user di ippd_penilaian untuk 3.a.1.b
         $savedMap3a1b = [];
@@ -34929,8 +35080,8 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         if (empty($targetKw)) $targetKw = '35.10';
         if (empty($targetTh)) $targetTh = '2026';
 
-        // 1. Inovasi Daerah (rkpd_inovasi_daerah)
-        if ($this->db->table_exists('rkpd_inovasi_daerah')) {
+        // 1. Inovasi Daerah (rkpd_inovasi_daerah) - Hanya seed jika Banyuwangi 35.10 dan kosong
+        if ($this->db->table_exists('rkpd_inovasi_daerah') && $targetKw === '35.10') {
             $cntInov = $this->db->where('deleted_at IS NULL')->count_all_results('rkpd_inovasi_daerah');
             if ($cntInov == 0) {
                 $rawJson = $this->get_raw_inovasi_json();
@@ -34955,34 +35106,11 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                         $this->db->insert_batch('rkpd_inovasi_daerah', $batch);
                     }
                 }
-            } else {
-                $cntKw = $this->db->where('kode_wilayah', $targetKw)->where('deleted_at IS NULL')->count_all_results('rkpd_inovasi_daerah');
-                if ($cntKw == 0) {
-                    $existing = $this->db->where('deleted_at IS NULL')->order_by('urutan ASC, id ASC')->limit(58)->get('rkpd_inovasi_daerah')->result_array();
-                    if (!empty($existing)) {
-                        $batch = [];
-                        foreach ($existing as $ex) {
-                            $batch[] = [
-                                'kode_wilayah' => $targetKw,
-                                'tahun' => (string)$targetTh,
-                                'permasalahan' => $ex['permasalahan'],
-                                'inovasi_daerah' => $ex['inovasi_daerah'],
-                                'output' => $ex['output'],
-                                'outcome' => $ex['outcome'],
-                                'nilai_keselarasan' => $ex['nilai_keselarasan'],
-                                'keterangan' => $ex['keterangan'],
-                                'urutan' => $ex['urutan'],
-                                'created_at' => date('Y-m-d H:i:s')
-                            ];
-                        }
-                        $this->db->insert_batch('rkpd_inovasi_daerah', $batch);
-                    }
-                }
             }
         }
 
         // 2. Sasaran Pembangunan Daerah (rkpd_sasaran_prioritas, rkpd_sasaran_isu, rkpd_sasaran_daerah, rkpd_sasaran_indikator)
-        if ($this->db->table_exists('rkpd_sasaran_prioritas')) {
+        if ($this->db->table_exists('rkpd_sasaran_prioritas') && $targetKw === '35.10') {
             $cntSas = $this->db->where('deleted_at IS NULL')->count_all_results('rkpd_sasaran_prioritas');
             if ($cntSas == 0) {
                 $rawJson = $this->get_raw_sasaran_json();
@@ -35048,7 +35176,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         }
 
         // 3. Program Kegiatan Prioritas (rkpd_prioritas_pembangunan, rkpd_arah_kebijakan, rkpd_program_prioritas)
-        if ($this->db->table_exists('rkpd_prioritas_pembangunan')) {
+        if ($this->db->table_exists('rkpd_prioritas_pembangunan') && $targetKw === '35.10') {
             $cntPrg = $this->db->where('deleted_at IS NULL')->count_all_results('rkpd_prioritas_pembangunan');
             if ($cntPrg == 0) {
                 $rawJson = $this->get_raw_program_json();
@@ -35106,7 +35234,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         }
 
         // 4. Program Prioritas RPJMD (program_prioritas_rpjmd, program_prioritas_rpjmd_indikator)
-        if ($this->db->table_exists('program_prioritas_rpjmd')) {
+        if ($this->db->table_exists('program_prioritas_rpjmd') && $targetKw === '35.10') {
             $cntRpj = $this->db->where('deleted_at IS NULL')->count_all_results('program_prioritas_rpjmd');
             if ($cntRpj == 0) {
                 $rawJson = $this->get_raw_rpjmd_json();
