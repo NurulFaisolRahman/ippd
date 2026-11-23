@@ -21771,9 +21771,25 @@ public function updateStatusPerjanjianKinerja() {
         $Header['Halaman'] = 'Pendapatan';
 
         $is_logged_in = $this->is_logged_in();
+        $is_role_3 = $this->is_role_3();
+        $is_role_4 = $this->is_role_4();
         $HasFiltered = false;
         if ($is_logged_in) {
-            $KodeWilayah = $this->get_kode_wilayah();
+            if ($is_role_3 || $is_role_4) {
+                // Akun Daerah & OPD Daerah terisolasi ketat ke kode wilayah akunnya sendiri
+                $KodeWilayah = $this->get_kode_wilayah();
+            } else {
+                // Superadmin / Nasional / Verifikator Pusat dapat meninjau daerah mana pun melalui filter
+                $paramKw = $this->input->get('kodewilayah', TRUE) ?: ($this->input->get('kode_wilayah', TRUE) ?: $this->input->get('KodeWilayah', TRUE));
+                if (!empty($paramKw)) {
+                    $KodeWilayah = $paramKw;
+                    $this->session->set_userdata('TempKodeWilayah', $KodeWilayah);
+                } else if (!empty($_SESSION['TempKodeWilayah'])) {
+                    $KodeWilayah = $_SESSION['TempKodeWilayah'];
+                } else {
+                    $KodeWilayah = $this->get_kode_wilayah() ?: '35.10';
+                }
+            }
             $HasFiltered = true;
         } else {
             $paramKw = $this->input->get('kodewilayah', TRUE) ?: ($this->input->get('kode_wilayah', TRUE) ?: $this->input->get('KodeWilayah', TRUE));
@@ -21908,9 +21924,25 @@ public function updateStatusPerjanjianKinerja() {
         $Header['Halaman'] = 'Pembiayaan';
 
         $is_logged_in = $this->is_logged_in();
+        $is_role_3 = $this->is_role_3();
+        $is_role_4 = $this->is_role_4();
         $HasFiltered = false;
         if ($is_logged_in) {
-            $KodeWilayah = $this->get_kode_wilayah();
+            if ($is_role_3 || $is_role_4) {
+                // Akun Daerah & OPD Daerah terisolasi ketat ke kode wilayah akunnya sendiri
+                $KodeWilayah = $this->get_kode_wilayah();
+            } else {
+                // Superadmin / Nasional / Verifikator Pusat dapat meninjau daerah mana pun melalui filter
+                $paramKw = $this->input->get('kodewilayah', TRUE) ?: ($this->input->get('kode_wilayah', TRUE) ?: $this->input->get('KodeWilayah', TRUE));
+                if (!empty($paramKw)) {
+                    $KodeWilayah = $paramKw;
+                    $this->session->set_userdata('TempKodeWilayah', $KodeWilayah);
+                } else if (!empty($_SESSION['TempKodeWilayah'])) {
+                    $KodeWilayah = $_SESSION['TempKodeWilayah'];
+                } else {
+                    $KodeWilayah = $this->get_kode_wilayah() ?: '35.10';
+                }
+            }
             $HasFiltered = true;
         } else {
             $paramKw = $this->input->get('kodewilayah', TRUE) ?: ($this->input->get('kode_wilayah', TRUE) ?: $this->input->get('KodeWilayah', TRUE));
@@ -32400,7 +32432,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'md_real' => '3.95',
             'md_target' => '3.77',
             'md_satuan' => 'Persen',
-            'dokumen' => !empty($namaWilRkpd) ? 'RKPD ' . $namaWilRkpd . ' 2026' : 'RKPD Kab Banyuwangi 2026',
+            'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
             'halaman' => 'IV-7',
             'tabel' => 'Tabel 4.1',
             'catatan' => 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap'
@@ -32479,7 +32511,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             'md_real' => '6.54',
             'md_target' => '5.59',
             'md_satuan' => 'Persen',
-            'dokumen' => !empty($namaWilRkpd) ? 'RKPD ' . $namaWilRkpd . ' 2026' : 'RKPD Kab Banyuwangi 2026',
+            'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
             'halaman' => 'IV-8',
             'tabel' => 'Tabel 4.1',
             'catatan' => 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap'
@@ -32543,7 +32575,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         if (empty($autoData_1_b_10_b['mn_target'])) $autoData_1_b_10_b['mn_target'] = '7.50';
         if (empty($autoData_1_b_10_b['md_real'])) $autoData_1_b_10_b['md_real'] = '6.54';
         if (empty($autoData_1_b_10_b['md_target'])) $autoData_1_b_10_b['md_target'] = '5.59';
-        if (empty($autoData_1_b_10_b['dokumen'])) $autoData_1_b_10_b['dokumen'] = 'RKPD Kab Banyuwangi 2026';
+        if (empty($autoData_1_b_10_b['dokumen'])) $autoData_1_b_10_b['dokumen'] = 'RKPD ' . $namaWilRkpd . ' ' . $tahun;
         if (empty($autoData_1_b_10_b['halaman'])) $autoData_1_b_10_b['halaman'] = 'IV-8';
         if (empty($autoData_1_b_10_b['tabel'])) $autoData_1_b_10_b['tabel'] = 'Tabel 4.1';
 
@@ -33061,7 +33093,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                             'keterangan' => 'Ada Keterkaitan indikator sasaran pembangunan daerah RKPD dengan PN RKP',
                             'keselarasan_rata_rata' => 1.0,
                             'keselarasan_terbobot' => 0.625,
-                            'dokumen' => 'RKPD Kab Banyuwangi 2026',
+                            'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
                             'halaman' => 'IV-1',
                             'tabel' => 'Tabel 4.1',
                             'catatan' => '',
@@ -33088,7 +33120,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                                 'keterangan' => 'Tidak ada Keterkaitan indikator sasaran pembangunan daerah RKPD dengan PN RKP',
                                 'keselarasan_rata_rata' => 0.0,
                                 'keselarasan_terbobot' => 0.0,
-                                'dokumen' => 'RKPD Kab Banyuwangi 2026',
+                                'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
                                 'halaman' => '',
                                 'tabel' => '',
                                 'catatan' => '',
@@ -33119,7 +33151,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                     'keterangan' => 'Belum ada data keterkaitan indikator sasaran daerah',
                     'keselarasan_rata_rata' => 0.0,
                     'keselarasan_terbobot' => 0.0,
-                    'dokumen' => 'RKPD Kab Banyuwangi 2026',
+                    'dokumen' => 'RKPD ' . $namaWilRkpd . ' ' . $tahun,
                     'halaman' => '',
                     'tabel' => '',
                     'catatan' => '',
@@ -33245,7 +33277,38 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             ]
         ];
 
-        $pdSourceMap = $has_db_tema_data ? $db_pd_by_pn : $sample_pds_map;
+        if ($has_db_tema_data) {
+            $pdSourceMap = $db_pd_by_pn;
+        } elseif ($KodeWilayah === '35.10') {
+            $pdSourceMap = $sample_pds_map;
+        } else {
+            // Dinamis per wilayah non-35.10: cari prioritas atau misi daerah terkait
+            $regionPds = [];
+            if ($this->db->table_exists('rkpd_prioritas_pembangunan')) {
+                $rp = $this->db->where('kode_wilayah', $KodeWilayah)->where('deleted_at IS NULL')->get('rkpd_prioritas_pembangunan')->result_array();
+                foreach ($rp as $rowP) {
+                    $pName = !empty($rowP['prioritas_pembangunan']) ? $rowP['prioritas_pembangunan'] : ($rowP['prioritas'] ?? '');
+                    if (!empty($pName)) $regionPds[] = $pName;
+                }
+            }
+            if (empty($regionPds) && $this->db->table_exists('misirpjmd')) {
+                $rm = $this->db->where('KodeWilayah', $KodeWilayah)->where('deleted_at IS NULL')->get('misirpjmd')->result_array();
+                foreach ($rm as $rowM) {
+                    if (!empty($rowM['Misi'])) $regionPds[] = $rowM['Misi'];
+                }
+            }
+            $regMapped = [];
+            if (!empty($regionPds)) {
+                foreach ($regionPds as $idx => $pName) {
+                    $pnTarget = ($idx % 8) + 1;
+                    $regMapped[$pnTarget][] = [
+                        'name' => trim($pName),
+                        'score' => 100.0
+                    ];
+                }
+            }
+            $pdSourceMap = $regMapped;
+        }
 
         $matched_pn_cnt = 0;
         $pn_list_1b1c = [];
@@ -35306,9 +35369,25 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         $Header['Halaman'] = 'Tabel Indeks Perencanaan Pembangunan Daerah (IPPD)';
 
         $is_logged_in = $this->is_logged_in();
+        $is_role_3 = $this->is_role_3();
+        $is_role_4 = $this->is_role_4();
         $HasFiltered = false;
         if ($is_logged_in) {
-            $KodeWilayah = $this->get_kode_wilayah();
+            if ($is_role_3 || $is_role_4) {
+                // Akun Daerah & OPD Daerah terisolasi ketat ke kode wilayah akunnya sendiri
+                $KodeWilayah = $this->get_kode_wilayah();
+            } else {
+                // Superadmin / Nasional / Verifikator Pusat dapat meninjau daerah mana pun melalui filter
+                $paramKw = $this->input->get('kodewilayah', TRUE) ?: ($this->input->get('kode_wilayah', TRUE) ?: $this->input->get('KodeWilayah', TRUE));
+                if (!empty($paramKw)) {
+                    $KodeWilayah = $paramKw;
+                    $this->session->set_userdata('TempKodeWilayah', $KodeWilayah);
+                } else if (!empty($_SESSION['TempKodeWilayah'])) {
+                    $KodeWilayah = $_SESSION['TempKodeWilayah'];
+                } else {
+                    $KodeWilayah = $this->get_kode_wilayah() ?: '35.10';
+                }
+            }
             $HasFiltered = true;
         } else {
             $paramKw = $this->input->get('kodewilayah', TRUE) ?: ($this->input->get('kode_wilayah', TRUE) ?: $this->input->get('KodeWilayah', TRUE));
@@ -36425,7 +36504,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                     'score_terbobot' => number_format($score_1b10a, 2),
                     'kriteria' => $crit_1b10a,
                     'score' => $score_1b10a,
-                    'dokumen' => $d10a['dokumen'] ?? 'RKPD Kab Banyuwangi 2026',
+                    'dokumen' => (!empty($d10a['dokumen']) ? $d10a['dokumen'] : ('RKPD ' . (!empty($Data['NamaWilayah']) ? $Data['NamaWilayah'] : 'Daerah') . ' ' . $tahun)),
                     'halaman' => $d10a['halaman'] ?? 'IV-7',
                     'tabel' => $d10a['tabel'] ?? 'Tabel 4.1',
                     'catatan' => $d10a['catatan'] ?? 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap'
@@ -36518,7 +36597,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                     'score_terbobot' => number_format($score_1b10b, 2),
                     'kriteria' => $crit_1b10b,
                     'score' => $score_1b10b,
-                    'dokumen' => $d10b['dokumen'] ?? 'RKPD Kab Banyuwangi 2026',
+                    'dokumen' => (!empty($d10b['dokumen']) ? $d10b['dokumen'] : ('RKPD ' . (!empty($Data['NamaWilayah']) ? $Data['NamaWilayah'] : 'Daerah') . ' ' . $tahun)),
                     'halaman' => $d10b['halaman'] ?? 'IV-8',
                     'tabel' => $d10b['tabel'] ?? 'Tabel 4.1',
                     'catatan' => $d10b['catatan'] ?? 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap'
@@ -37852,7 +37931,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                     'score_terbobot' => number_format($score_1b10a, 2),
                     'kriteria' => $crit_1b10a,
                     'score' => $score_1b10a,
-                    'dokumen' => $d10a['dokumen'] ?? 'RKPD Kab Banyuwangi 2026',
+                    'dokumen' => (!empty($d10a['dokumen']) ? $d10a['dokumen'] : ('RKPD ' . (!empty($Data['NamaWilayah']) ? $Data['NamaWilayah'] : 'Daerah') . ' ' . $tahun)),
                     'halaman' => $d10a['halaman'] ?? 'IV-7',
                     'tabel' => $d10a['tabel'] ?? 'Tabel 4.1',
                     'catatan' => $d10a['catatan'] ?? 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap'
@@ -37945,7 +38024,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                     'score_terbobot' => number_format($score_1b10b, 2),
                     'kriteria' => $crit_1b10b,
                     'score' => $score_1b10b,
-                    'dokumen' => $d10b['dokumen'] ?? 'RKPD Kab Banyuwangi 2026',
+                    'dokumen' => (!empty($d10b['dokumen']) ? $d10b['dokumen'] : ('RKPD ' . (!empty($Data['NamaWilayah']) ? $Data['NamaWilayah'] : 'Daerah') . ' ' . $tahun)),
                     'halaman' => $d10b['halaman'] ?? 'IV-8',
                     'tabel' => $d10b['tabel'] ?? 'Tabel 4.1',
                     'catatan' => $d10b['catatan'] ?? 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap'
@@ -38484,9 +38563,9 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                             if (isset($rItem['nilai_keselarasan'])) $updInov['nilai_keselarasan'] = (float)$rItem['nilai_keselarasan'];
                             if (!empty($updInov)) {
                                 if ($rowId > 0) {
-                                    $this->db->where('id', $rowId)->update('rkpd_inovasi_daerah', $updInov);
+                                    $this->db->where('id', $rowId)->where('kode_wilayah', $kode_wilayah)->update('rkpd_inovasi_daerah', $updInov);
                                 } else {
-                                    $this->db->where('inovasi_daerah', $inv)->update('rkpd_inovasi_daerah', $updInov);
+                                    $this->db->where('inovasi_daerah', $inv)->where('kode_wilayah', $kode_wilayah)->update('rkpd_inovasi_daerah', $updInov);
                                 }
                             }
                         }
@@ -38608,9 +38687,9 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                             if (isset($rItem['nilai_keselarasan'])) $updInov['nilai_keselarasan'] = (float)$rItem['nilai_keselarasan'];
                             if (!empty($updInov)) {
                                 if ($rowId > 0) {
-                                    $this->db->where('id', $rowId)->update('rkpd_inovasi_daerah', $updInov);
+                                    $this->db->where('id', $rowId)->where('kode_wilayah', $kode_wilayah)->update('rkpd_inovasi_daerah', $updInov);
                                 } else {
-                                    $this->db->where('inovasi_daerah', $inv)->update('rkpd_inovasi_daerah', $updInov);
+                                    $this->db->where('inovasi_daerah', $inv)->where('kode_wilayah', $kode_wilayah)->update('rkpd_inovasi_daerah', $updInov);
                                 }
                             }
                         }
@@ -38730,9 +38809,9 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                                 if (isset($rItem['nilai_keselarasan'])) $updInov['nilai_keselarasan'] = (float)$rItem['nilai_keselarasan'];
                                 if (!empty($updInov)) {
                                     if ($rowId > 0) {
-                                        $this->db->where('id', $rowId)->update('rkpd_inovasi_daerah', $updInov);
+                                        $this->db->where('id', $rowId)->where('kode_wilayah', $kode_wilayah)->update('rkpd_inovasi_daerah', $updInov);
                                     } else {
-                                        $this->db->where('inovasi_daerah', $inv)->update('rkpd_inovasi_daerah', $updInov);
+                                        $this->db->where('inovasi_daerah', $inv)->where('kode_wilayah', $kode_wilayah)->update('rkpd_inovasi_daerah', $updInov);
                                     }
                                 }
                             }

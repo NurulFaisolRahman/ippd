@@ -2714,6 +2714,11 @@ tr.type-sub:hover td {
   "use strict";
 
   var BASE_URL = "<?= base_url() ?>";
+  var NAMA_WILAYAH = <?= json_encode(!empty($NamaWilayah) ? $NamaWilayah : "Daerah") ?>;
+  var TAHUN_AKTIF = <?= json_encode((string)($TahunAktif ?? 2026)) ?>;
+  var DEFAULT_DOK_RKPD = "RKPD " + NAMA_WILAYAH + " " + TAHUN_AKTIF;
+  var DEFAULT_DOK_RPJMD = "RPJMD " + NAMA_WILAYAH + " 2025-2029";
+  var DEFAULT_DOK_RPJMD_RENJA = "RPJMD / RKPD & Renja OPD " + NAMA_WILAYAH + " " + TAHUN_AKTIF;
   var MASTER_DATA = <?= json_encode($MasterData) ?>;
   var SCORES_MAP = <?= json_encode($SavedScores) ?> || {};
   var AUTO_DATA_1_A_1_A = <?= isset($AutoData_1_a_1_a) ? json_encode($AutoData_1_a_1_a) : '{}' ?>;
@@ -6135,7 +6140,7 @@ tr.type-sub:hover td {
       var indCount = indList.length;
       var curTerb = (bid.keselarasan_terbobot !== undefined && bid.keselarasan_terbobot !== null) ? parseFloat(bid.keselarasan_terbobot) : 1.0;
       var curKet = bid.keterangan || (curTerb >= 1.0 ? 'Terdapat Indikator SPM Daerah yang selaras dengan Bidang SPM Nasional dan Daerah terkait' : 'Tidak ada Indikator SPM Daerah yang selaras dengan Bidang SPM Nasional dan Daerah terkait');
-      var curDok = bid.dokumen || 'RPJMD Kab Banyuwangi 2025-2029';
+      var curDok = bid.dokumen || DEFAULT_DOK_RPJMD;
       var curHal = bid.halaman || '';
       var curTbl = bid.tabel || '';
       var curCat = bid.catatan || '';
@@ -6304,7 +6309,7 @@ tr.type-sub:hover td {
       var indCount = indList.length;
       var curTerb = (bid.keselarasan_terbobot !== undefined && bid.keselarasan_terbobot !== null) ? parseFloat(bid.keselarasan_terbobot) : 1.0;
       var curKet = bid.keterangan || (curTerb >= 1.0 ? 'Terdapat Indikator SPM Daerah yang selaras dengan Bidang SPM Nasional dan Daerah terkait' : 'Tidak ada Indikator SPM Daerah yang selaras dengan Bidang SPM Nasional dan Daerah terkait');
-      var curDok = bid.dokumen || 'RPJMD Kab Banyuwangi 2025-2029';
+      var curDok = bid.dokumen || DEFAULT_DOK_RPJMD;
       var curHal = bid.halaman || '';
       var curTbl = bid.tabel || '';
       var curCat = bid.catatan || 'Tidak ada target SPM pada dokumen RPJMD/RKPD';
@@ -6441,7 +6446,7 @@ tr.type-sub:hover td {
     var md_tgt  = d.md_target !== undefined ? d.md_target : (AUTO_DATA_1_B_10_A.md_target || '');
     var bobotVal = maxBobot !== undefined ? maxBobot : 0.75;
     var terbVal = d.score_terbobot !== undefined ? d.score_terbobot : (d.score !== undefined ? numFmt(d.score) : '0,75');
-    var ref_dok = d.dokumen || AUTO_DATA_1_B_10_A.dokumen || 'RKPD Kab Banyuwangi 2026';
+    var ref_dok = d.dokumen || AUTO_DATA_1_B_10_A.dokumen || DEFAULT_DOK_RKPD;
     var ref_hal = d.halaman || AUTO_DATA_1_B_10_A.halaman || 'IV-7';
     var ref_tbl = d.tabel || AUTO_DATA_1_B_10_A.tabel || 'Tabel 4.1';
     var catatan = d.catatan || AUTO_DATA_1_B_10_A.catatan || 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap';
@@ -6599,7 +6604,7 @@ tr.type-sub:hover td {
     var md_tgt  = d.md_target !== undefined ? d.md_target : (AUTO_DATA_1_B_10_B.md_target || '5.59');
     var bobotVal = maxBobot !== undefined ? maxBobot : 0.75;
     var terbVal = d.score_terbobot !== undefined ? d.score_terbobot : (d.score !== undefined ? numFmt(d.score) : '0,75');
-    var ref_dok = d.dokumen || AUTO_DATA_1_B_10_B.dokumen || 'RKPD Kab Banyuwangi 2026';
+    var ref_dok = d.dokumen || AUTO_DATA_1_B_10_B.dokumen || DEFAULT_DOK_RKPD;
     var ref_hal = d.halaman || AUTO_DATA_1_B_10_B.halaman || 'IV-8';
     var ref_tbl = d.tabel || AUTO_DATA_1_B_10_B.tabel || 'Tabel 4.1';
     var catatan = d.catatan || AUTO_DATA_1_B_10_B.catatan || 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap';
@@ -7014,7 +7019,7 @@ tr.type-sub:hover td {
       kriteria: crit,
       critText: critText,
       finalScore: finalScore,
-      dokumen: (d && d.dokumen) || source.dokumen || 'RKPD Kab Banyuwangi 2026',
+      dokumen: (d && d.dokumen) || source.dokumen || DEFAULT_DOK_RKPD,
       halaman: (d && d.halaman) || source.halaman || 'IV-15',
       tabel: (d && d.tabel) || source.tabel || 'Tabel 4.3',
       catatan: (d && d.catatan) || source.catatan || ''
@@ -7289,7 +7294,7 @@ tr.type-sub:hover td {
     var pnTitle = source.pn_title || autoVar.pn_title || 'Prioritas Nasional';
     var bobotVal = maxBobot !== undefined ? maxBobot : 0.625;
 
-    var ref_dok = d.dokumen || autoVar.dokumen || 'RKPD Kab Banyuwangi 2026';
+    var ref_dok = d.dokumen || autoVar.dokumen || DEFAULT_DOK_RKPD;
     var ref_hal = d.halaman || autoVar.halaman || 'IV-18';
     var ref_tbl = d.tabel || autoVar.tabel || 'Tabel 4.4';
     var catatan = d.catatan || autoVar.catatan || '';
@@ -7681,7 +7686,7 @@ tr.type-sub:hover td {
       curGroup.items.push(r);
     });
 
-    var defDok = (d.dokumen) ? d.dokumen : ((typeof AUTO_DATA_3_A_1_A !== 'undefined' && AUTO_DATA_3_A_1_A.dokumen) ? AUTO_DATA_3_A_1_A.dokumen : 'RKPD Kab. Banyuwangi 2026');
+    var defDok = (d.dokumen) ? d.dokumen : ((typeof AUTO_DATA_3_A_1_A !== 'undefined' && AUTO_DATA_3_A_1_A.dokumen) ? AUTO_DATA_3_A_1_A.dokumen : DEFAULT_DOK_RKPD);
     var defHal = (d.halaman) ? d.halaman : ((typeof AUTO_DATA_3_A_1_A !== 'undefined' && AUTO_DATA_3_A_1_A.halaman) ? AUTO_DATA_3_A_1_A.halaman : 'Bab IV');
     var defTbl = (d.tabel) ? d.tabel : ((typeof AUTO_DATA_3_A_1_A !== 'undefined' && AUTO_DATA_3_A_1_A.tabel) ? AUTO_DATA_3_A_1_A.tabel : 'Tabel Program Prioritas RKPD 2026');
     var defCat = (d.catatan) ? d.catatan : ((typeof AUTO_DATA_3_A_1_A !== 'undefined' && AUTO_DATA_3_A_1_A.catatan) ? AUTO_DATA_3_A_1_A.catatan : ('Tersedianya penanggungjawab OPD untuk seluruh program prioritas pembangunan daerah di RKPD (' + matchedCount + '/' + totalRows + ' program terisi OPD)'));
@@ -7747,7 +7752,7 @@ tr.type-sub:hover td {
       critText = 'A. Tidak Ada';
     }
 
-    var refDok = table.querySelector(".ref-dok-inp") ? table.querySelector(".ref-dok-inp").value.trim() : (modalRefDokumen ? modalRefDokumen.value.trim() : 'RKPD Kab. Banyuwangi 2026');
+    var refDok = table.querySelector(".ref-dok-inp") ? table.querySelector(".ref-dok-inp").value.trim() : (modalRefDokumen ? modalRefDokumen.value.trim() : DEFAULT_DOK_RKPD);
     var refHal = table.querySelector(".ref-hal-inp") ? table.querySelector(".ref-hal-inp").value.trim() : (modalRefHalaman ? modalRefHalaman.value.trim() : 'Bab IV');
     var refTbl = table.querySelector(".ref-tbl-inp") ? table.querySelector(".ref-tbl-inp").value.trim() : (modalRefTabel ? modalRefTabel.value.trim() : 'Tabel Program Prioritas RKPD 2026');
     var catVal = table.querySelector(".ws-3a1a-catatan-inp") ? table.querySelector(".ws-3a1a-catatan-inp").value.trim() : (modalCatatan ? modalCatatan.value.trim() : '');
@@ -8082,7 +8087,7 @@ tr.type-sub:hover td {
       critText = 'A. Tidak Ada';
     }
 
-    var defDok = (d.dokumen) ? d.dokumen : ((typeof AUTO_DATA_3_A_1_B !== 'undefined' && AUTO_DATA_3_A_1_B.dokumen) ? AUTO_DATA_3_A_1_B.dokumen : 'RPJMD / RKPD & Renja OPD Kab. Banyuwangi 2026');
+    var defDok = (d.dokumen) ? d.dokumen : ((typeof AUTO_DATA_3_A_1_B !== 'undefined' && AUTO_DATA_3_A_1_B.dokumen) ? AUTO_DATA_3_A_1_B.dokumen : DEFAULT_DOK_RPJMD_RENJA);
     var defHal = (d.halaman) ? d.halaman : ((typeof AUTO_DATA_3_A_1_B !== 'undefined' && AUTO_DATA_3_A_1_B.halaman) ? AUTO_DATA_3_A_1_B.halaman : '');
     var defTbl = (d.tabel) ? d.tabel : ((typeof AUTO_DATA_3_A_1_B !== 'undefined' && AUTO_DATA_3_A_1_B.tabel) ? AUTO_DATA_3_A_1_B.tabel : '');
     var defCat = (d.catatan) ? d.catatan : ((typeof AUTO_DATA_3_A_1_B !== 'undefined' && AUTO_DATA_3_A_1_B.catatan) ? AUTO_DATA_3_A_1_B.catatan : ('Otomatis ditarik dari penyelarasan IKD Tahun Berjalan dengan Renja OPD (' + matchedCount + ' dari ' + totalRows + ' IKU selaras, rata-rata keselarasan terbobot ' + avgTerbobot.toFixed(2) + ')'));
@@ -8305,7 +8310,7 @@ tr.type-sub:hover td {
       critText = 'A. Tidak Ada';
     }
 
-    var dokVal = (document.getElementById("modalRefDokumen") && document.getElementById("modalRefDokumen").value.trim()) ? document.getElementById("modalRefDokumen").value.trim() : 'RPJMD / RKPD & Renja OPD Kab. Banyuwangi 2026';
+    var dokVal = (document.getElementById("modalRefDokumen") && document.getElementById("modalRefDokumen").value.trim()) ? document.getElementById("modalRefDokumen").value.trim() : DEFAULT_DOK_RPJMD_RENJA;
     var halVal = (document.getElementById("modalRefHalaman") && document.getElementById("modalRefHalaman").value.trim()) ? document.getElementById("modalRefHalaman").value.trim() : '';
     var tblVal = (document.getElementById("modalRefTabel") && document.getElementById("modalRefTabel").value.trim()) ? document.getElementById("modalRefTabel").value.trim() : '';
     var catVal = (document.getElementById("modalCatatan") && document.getElementById("modalCatatan").value.trim()) ? document.getElementById("modalCatatan").value.trim() : ('Otomatis ditarik dari penyelarasan IKD Tahun Berjalan dengan Renja OPD (' + matchedCount + ' dari ' + totalRows + ' IKU selaras, rata-rata keselarasan terbobot ' + avgTerbobot.toFixed(2) + ')');
@@ -12489,7 +12494,7 @@ function collectDetailJson_Pilar2(code, json) {
             bidang_daerah: row.getAttribute("data-bid-title") || '',
             keterangan: ketInp ? ketInp.value.trim() : '',
             keselarasan_terbobot: terbCell ? parseFloat(terbCell.textContent) : 0.50,
-            dokumen: dokInp ? (dokInp.value.trim() || 'RPJMD Kab Banyuwangi 2025-2029') : 'RPJMD Kab Banyuwangi 2025-2029',
+            dokumen: dokInp ? (dokInp.value.trim() || DEFAULT_DOK_RPJMD) : DEFAULT_DOK_RPJMD,
             halaman: halInp ? halInp.value.trim() : '',
             tabel: tblInp ? tblInp.value.trim() : '',
             catatan: catInp ? catInp.value.trim() : '',
@@ -12542,7 +12547,7 @@ function collectDetailJson_Pilar2(code, json) {
             bidang_daerah: row.getAttribute("data-bid-title") || '',
             keterangan: ketInp ? ketInp.value.trim() : '',
             keselarasan_terbobot: terbCell ? parseFloat(terbCell.textContent) : 0.50,
-            dokumen: dokInp ? (dokInp.value.trim() || 'RPJMD Kab Banyuwangi 2025-2029') : 'RPJMD Kab Banyuwangi 2025-2029',
+            dokumen: dokInp ? (dokInp.value.trim() || DEFAULT_DOK_RPJMD) : DEFAULT_DOK_RPJMD,
             halaman: halInp ? halInp.value.trim() : '',
             tabel: tblInp ? tblInp.value.trim() : '',
             catatan: catInp ? catInp.value.trim() : '',
@@ -12995,7 +13000,7 @@ function collectDetailJson_Pilar2(code, json) {
       modalCalcDisplay.textContent = numFmt(currentVal);
     }
     if (code === '1.b.10.a') {
-      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || (typeof AUTO_DATA_1_B_10_A !== 'undefined' ? (AUTO_DATA_1_B_10_A.dokumen || '') : '') || 'RKPD Kab Banyuwangi 2026';
+      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || (typeof AUTO_DATA_1_B_10_A !== 'undefined' ? (AUTO_DATA_1_B_10_A.dokumen || '') : '') || DEFAULT_DOK_RKPD;
       if (!modalRefHalaman.value) modalRefHalaman.value = detailObj.halaman || (typeof AUTO_DATA_1_B_10_A !== 'undefined' ? (AUTO_DATA_1_B_10_A.halaman || '') : '') || 'IV-7';
       if (!modalRefTabel.value) modalRefTabel.value = detailObj.tabel || (typeof AUTO_DATA_1_B_10_A !== 'undefined' ? (AUTO_DATA_1_B_10_A.tabel || '') : '') || 'Tabel 4.1';
       if (!modalCatatan.value) modalCatatan.value = detailObj.catatan || (typeof AUTO_DATA_1_B_10_A !== 'undefined' ? (AUTO_DATA_1_B_10_A.catatan || '') : '') || 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap';
@@ -13005,7 +13010,7 @@ function collectDetailJson_Pilar2(code, json) {
       detailObj.catatan = modalCatatan.value;
     }
     if (code === '1.b.10.b') {
-      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || (typeof AUTO_DATA_1_B_10_B !== 'undefined' ? (AUTO_DATA_1_B_10_B.dokumen || '') : '') || 'RKPD Kab Banyuwangi 2026';
+      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || (typeof AUTO_DATA_1_B_10_B !== 'undefined' ? (AUTO_DATA_1_B_10_B.dokumen || '') : '') || DEFAULT_DOK_RKPD;
       if (!modalRefHalaman.value) modalRefHalaman.value = detailObj.halaman || (typeof AUTO_DATA_1_B_10_B !== 'undefined' ? (AUTO_DATA_1_B_10_B.halaman || '') : '') || 'IV-8';
       if (!modalRefTabel.value) modalRefTabel.value = detailObj.tabel || (typeof AUTO_DATA_1_B_10_B !== 'undefined' ? (AUTO_DATA_1_B_10_B.tabel || '') : '') || 'Tabel 4.1';
       if (!modalCatatan.value) modalCatatan.value = detailObj.catatan || (typeof AUTO_DATA_1_B_10_B !== 'undefined' ? (AUTO_DATA_1_B_10_B.catatan || '') : '') || 'Tidak perlu dihitung, data realisasi hanya untuk data perhitungan Gap';
@@ -13015,7 +13020,7 @@ function collectDetailJson_Pilar2(code, json) {
       detailObj.catatan = modalCatatan.value;
     }
     if (code === '1.b.1.c') {
-      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || (typeof AUTO_DATA_1_B_1_C !== 'undefined' ? (AUTO_DATA_1_B_1_C.dokumen || '') : '') || 'RKPD Kab Banyuwangi 2026';
+      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || (typeof AUTO_DATA_1_B_1_C !== 'undefined' ? (AUTO_DATA_1_B_1_C.dokumen || '') : '') || DEFAULT_DOK_RKPD;
       if (!modalRefHalaman.value) modalRefHalaman.value = detailObj.halaman || (typeof AUTO_DATA_1_B_1_C !== 'undefined' ? (AUTO_DATA_1_B_1_C.halaman || '') : '') || 'IV-15';
       if (!modalRefTabel.value) modalRefTabel.value = detailObj.tabel || (typeof AUTO_DATA_1_B_1_C !== 'undefined' ? (AUTO_DATA_1_B_1_C.tabel || '') : '') || 'Tabel 4.3';
       if (!modalCatatan.value) modalCatatan.value = detailObj.catatan || (typeof AUTO_DATA_1_B_1_C !== 'undefined' ? (AUTO_DATA_1_B_1_C.catatan || '') : '') || '';
@@ -13051,7 +13056,7 @@ function collectDetailJson_Pilar2(code, json) {
     if (code === '1.b.2.a' || code === '1.b.3.a' || code === '1.b.4.a' || code === '1.b.5.a' || code === '1.b.6.a' || code === '1.b.7.a' || code === '1.b.8.a' || code === '1.b.9.a') {
       var autoKey = 'AUTO_DATA_' + code.replace(/\./g, '_').toUpperCase();
       var autoItem = window[autoKey] || {};
-      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || autoItem.dokumen || 'RKPD Kab Banyuwangi 2026';
+      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || autoItem.dokumen || DEFAULT_DOK_RKPD;
       if (!modalRefHalaman.value) modalRefHalaman.value = detailObj.halaman || autoItem.halaman || 'IV-18';
       if (!modalRefTabel.value) modalRefTabel.value = detailObj.tabel || autoItem.tabel || 'Tabel 4.4';
       if (!modalCatatan.value) modalCatatan.value = detailObj.catatan || autoItem.catatan || 'Otomatis dihitung dari keselarasan Dukungan Program Daerah terhadap Kegiatan Prioritas pada ' + (autoItem.pn_title || 'PN RKP') + ' (/Daerah/DukunganPrioritasPembangunan)';
@@ -13068,7 +13073,7 @@ function collectDetailJson_Pilar2(code, json) {
         modalBobotInput.value = currentVal;
         modalCalcDisplay.textContent = numFmt(currentVal);
       }
-      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || auto3a1a.dokumen || 'RKPD Kab. Banyuwangi 2026';
+      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || auto3a1a.dokumen || DEFAULT_DOK_RKPD;
       if (!modalRefHalaman.value) modalRefHalaman.value = detailObj.halaman || auto3a1a.halaman || 'Bab IV';
       if (!modalRefTabel.value) modalRefTabel.value = detailObj.tabel || auto3a1a.tabel || 'Tabel Program Prioritas RKPD 2026';
       if (!modalCatatan.value) modalCatatan.value = detailObj.catatan || auto3a1a.catatan || '';
@@ -13085,7 +13090,7 @@ function collectDetailJson_Pilar2(code, json) {
         modalBobotInput.value = currentVal;
         modalCalcDisplay.textContent = numFmt(currentVal);
       }
-      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || auto3a1b.dokumen || 'RPJMD / RKPD & Renja OPD Kab. Banyuwangi 2026';
+      if (!modalRefDokumen.value) modalRefDokumen.value = detailObj.dokumen || auto3a1b.dokumen || DEFAULT_DOK_RPJMD_RENJA;
       if (!modalRefHalaman.value) modalRefHalaman.value = detailObj.halaman || auto3a1b.halaman || '';
       if (!modalRefTabel.value) modalRefTabel.value = detailObj.tabel || auto3a1b.tabel || '';
       if (!modalCatatan.value) modalCatatan.value = detailObj.catatan || auto3a1b.catatan || '';
