@@ -2725,12 +2725,12 @@ tr.type-sub:hover td {
   var AUTO_DATA_1_A_1_B = <?= isset($AutoData_1_a_1_b) ? json_encode($AutoData_1_a_1_b) : '{}' ?>;
   var AUTO_DATA_1_A_1_C = <?= isset($AutoData_1_a_1_c) ? json_encode($AutoData_1_a_1_c) : '[]' ?>;
   var AUTO_DATA_1_A_1_D = <?= isset($AutoData_1_a_1_d) ? json_encode($AutoData_1_a_1_d) : '{}' ?>;
-  var AUTO_DATA_1_A_2_A = <?= isset($AutoData_1_a_2_a) ? json_encode($AutoData_1_a_2_a) : '[]' ?>;
-  var AUTO_DATA_1_A_2_B = <?= isset($AutoData_1_a_2_b) ? json_encode($AutoData_1_a_2_b) : '[]' ?>;
-  var AUTO_DATA_1_A_2_C = <?= isset($AutoData_1_a_2_c) ? json_encode($AutoData_1_a_2_c) : '[]' ?>;
-  var AUTO_DATA_1_A_2_D = <?= isset($AutoData_1_a_2_d) ? json_encode($AutoData_1_a_2_d) : '[]' ?>;
-  var AUTO_DATA_1_A_2_E = <?= isset($AutoData_1_a_2_e) ? json_encode($AutoData_1_a_2_e) : '[]' ?>;
   var AUTO_DATA_1_A_2_ALL = <?= isset($AutoData_1_a_2_ALL) ? json_encode($AutoData_1_a_2_ALL) : '{}' ?>;
+  var AUTO_DATA_1_A_2_A = (AUTO_DATA_1_A_2_ALL && AUTO_DATA_1_A_2_ALL['1.a.2.a']) ? [AUTO_DATA_1_A_2_ALL['1.a.2.a']] : [];
+  var AUTO_DATA_1_A_2_B = (AUTO_DATA_1_A_2_ALL && AUTO_DATA_1_A_2_ALL['1.a.2.b']) ? [AUTO_DATA_1_A_2_ALL['1.a.2.b']] : [];
+  var AUTO_DATA_1_A_2_C = (AUTO_DATA_1_A_2_ALL && AUTO_DATA_1_A_2_ALL['1.a.2.c']) ? [AUTO_DATA_1_A_2_ALL['1.a.2.c']] : [];
+  var AUTO_DATA_1_A_2_D = (AUTO_DATA_1_A_2_ALL && AUTO_DATA_1_A_2_ALL['1.a.2.d']) ? [AUTO_DATA_1_A_2_ALL['1.a.2.d']] : [];
+  var AUTO_DATA_1_A_2_E = (AUTO_DATA_1_A_2_ALL && AUTO_DATA_1_A_2_ALL['1.a.2.e']) ? [AUTO_DATA_1_A_2_ALL['1.a.2.e']] : [];
   var AUTO_DATA_1_A_3_A = <?= isset($AutoData_1_a_3_a) ? json_encode($AutoData_1_a_3_a) : '{}' ?>;
   var AUTO_DATA_1_A_3_B = <?= isset($AutoData_1_a_3_b) ? json_encode($AutoData_1_a_3_b) : '{}' ?>;
   var AUTO_DATA_1_A_4 = <?= isset($AutoData_1_a_4) ? json_encode($AutoData_1_a_4) : '[]' ?>;

@@ -17,11 +17,11 @@ class Nasional extends CI_Controller {
 	}
 
   function GetListProvinsi(){
-    echo json_encode($this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array());
+    echo json_encode(fc_get_provinces($this->db));
   }
 
   function GetListKabKota(){
-    echo json_encode($this->db->where("Kode LIKE "."'".$_POST['Kode'].".%"."' AND length(Kode) = 5")->get("kodewilayah")->result_array());
+    echo json_encode(fc_get_kabkota($this->db, $_POST['Kode'] ?? ''));
   }
 
   public function Akun() {
@@ -996,7 +996,7 @@ class Nasional extends CI_Controller {
   // =========================================================================
   public function ArahPembangunanKewilayahanRPJMN(){
     $Header['Halaman'] = 'RPJMN';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama', 'ASC')->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     
     // Ambil data Arah Pembangunan Kewilayahan Nasional (RPJMN)
     $Data['DataArah'] = $this->db->query("
@@ -1404,7 +1404,7 @@ class Nasional extends CI_Controller {
 
   public function SasaranPembangunanDaerah(){
 		$Header['Halaman'] = 'RKP';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama', 'ASC')->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
 		$Data['SasaranPembangunanDaerah'] = $this->db->query("SELECT s.*,k.* FROM sasaran_pembangunan_daerah as s,kodewilayah as k WHERE s.Provinsi=k.Kode AND s.deleted_at IS NULL ORDER BY s.Id ASC")->result_array();
 		$this->load->view('Nasional/header',$Header);
 		$this->load->view('Nasional/SasaranPembangunanDaerah',$Data);
@@ -1445,7 +1445,7 @@ class Nasional extends CI_Controller {
   // =========================================================================
   public function ArahPembangunanKewilayahan(){
     $Header['Halaman'] = 'RKP';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama', 'ASC')->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     
     // Ambil data Arah Pembangunan Kewilayahan
     $Data['DataArah'] = $this->db->query("

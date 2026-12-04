@@ -17,18 +17,18 @@ class Provinsi extends CI_Controller {
 	}
 
   function GetListProvinsi(){
-    echo json_encode($this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array());
+    echo json_encode(fc_get_provinces($this->db));
   }
 
   function GetListKabKota(){
-    echo json_encode($this->db->where("Kode LIKE "."'".$_POST['Kode'].".%"."' AND length(Kode) = 5")->get("kodewilayah")->result_array());
+    echo json_encode(fc_get_kabkota($this->db, $_POST['Kode'] ?? ''));
   }
 
   public function VisiRPJPD(){
 		$Header['Halaman'] = 'RPJPD';
 		$KodeWilayah = isset($_SESSION['KodeWilayah']) && $_SESSION['KodeWilayah'] != '' ? $_SESSION['KodeWilayah'] : $this->input->get('KodeWilayah', TRUE);
 		
-		$Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+		$Data['Provinsi'] = fc_get_provinces($this->db);
 		$Data['KodeWilayah'] = $KodeWilayah;
 		
 		$where_clause = "v.deleted_at IS NULL";
@@ -322,7 +322,7 @@ class Provinsi extends CI_Controller {
 		$Header['Halaman'] = 'RPJPD';
 		$KodeWilayah = isset($_SESSION['KodeWilayah']) && $_SESSION['KodeWilayah'] != '' ? $_SESSION['KodeWilayah'] : $this->input->get('KodeWilayah', TRUE);
 		
-		$Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+		$Data['Provinsi'] = fc_get_provinces($this->db);
 		$Data['KodeWilayah'] = $KodeWilayah;
 		
 		$where_clause = "t.deleted_at IS NULL";
@@ -389,7 +389,7 @@ class Provinsi extends CI_Controller {
 		$Header['Halaman'] = 'RPJMD';
 		$KodeWilayah = isset($_SESSION['KodeWilayah']) && $_SESSION['KodeWilayah'] != '' ? $_SESSION['KodeWilayah'] : $this->input->get('KodeWilayah', TRUE);
 		
-		$Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+		$Data['Provinsi'] = fc_get_provinces($this->db);
 		$Data['KodeWilayah'] = $KodeWilayah;
 		
 		$where_clause = "v.deleted_at IS NULL";
@@ -683,7 +683,7 @@ class Provinsi extends CI_Controller {
 		$Header['Halaman'] = 'RPJMD';
 		$KodeWilayah = isset($_SESSION['KodeWilayah']) && $_SESSION['KodeWilayah'] != '' ? $_SESSION['KodeWilayah'] : $this->input->get('KodeWilayah', TRUE);
 		
-		$Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+		$Data['Provinsi'] = fc_get_provinces($this->db);
 		$Data['KodeWilayah'] = $KodeWilayah;
 		
 		$where_clause = "t.deleted_at IS NULL";
@@ -750,7 +750,7 @@ class Provinsi extends CI_Controller {
 		$Header['Halaman'] = 'RPJPD';
 		$KodeWilayah = isset($_SESSION['KodeWilayah']) && $_SESSION['KodeWilayah'] != '' ? $_SESSION['KodeWilayah'] : $this->input->get('KodeWilayah', TRUE);
 		
-		$Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+		$Data['Provinsi'] = fc_get_provinces($this->db);
 		$Data['KodeWilayah'] = $KodeWilayah;
 		
 		$where_clause = "i.deleted_at IS NULL";
@@ -817,7 +817,7 @@ class Provinsi extends CI_Controller {
 		$Header['Halaman'] = 'RPJMD';
 		$KodeWilayah = isset($_SESSION['KodeWilayah']) && $_SESSION['KodeWilayah'] != '' ? $_SESSION['KodeWilayah'] : $this->input->get('KodeWilayah', TRUE);
 		
-		$Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+		$Data['Provinsi'] = fc_get_provinces($this->db);
 		$Data['KodeWilayah'] = $KodeWilayah;
 		
 		$where_clause = "i.deleted_at IS NULL";

@@ -23,7 +23,22 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 | a PHP script and you can easily do that on your own.
 |
 */
-$config['base_url'] = 'http://localhost/ippd/';
+if (PHP_SAPI !== 'cli' && !empty($_SERVER['HTTP_HOST'])) {
+	$isHttps = (
+		(!empty($_SERVER['HTTPS']) && strtolower($_SERVER['HTTPS']) !== 'off') ||
+		(isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443) ||
+		(!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && stripos($_SERVER['HTTP_X_FORWARDED_PROTO'], 'https') !== false) ||
+		(!empty($_SERVER['HTTP_X_FORWARDED_SSL']) && strtolower($_SERVER['HTTP_X_FORWARDED_SSL']) === 'on') ||
+		(!empty($_SERVER['HTTP_CF_VISITOR']) && stripos($_SERVER['HTTP_CF_VISITOR'], 'https') !== false)
+	);
+	$scheme = $isHttps ? 'https' : 'http';
+	$scriptName = isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '';
+	$scriptDir = str_replace('\\', '/', dirname($scriptName));
+	$basePath = ($scriptDir === '/' || $scriptDir === '.' || $scriptDir === '') ? '/' : rtrim($scriptDir, '/') . '/';
+	$config['base_url'] = $scheme . '://' . $_SERVER['HTTP_HOST'] . $basePath;
+} else {
+	$config['base_url'] = 'http://localhost/ippd/';
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -387,7 +402,16 @@ $config['sess_driver'] = 'files';
 $config['sess_cookie_name'] = 'ci_session';
 $config['sess_samesite'] = 'Lax';
 $config['sess_expiration'] = 7200;
-$config['sess_save_path'] = NULL;
+$defaultSessPath = @ini_get('session.save_path');
+if (empty($defaultSessPath) || !@is_dir($defaultSessPath) || !@is_writable($defaultSessPath)) {
+	$fallbackSessDir = APPPATH . 'cache/sessions';
+	if (!@is_dir($fallbackSessDir)) {
+		@mkdir($fallbackSessDir, 0755, true);
+	}
+	$config['sess_save_path'] = (@is_dir($fallbackSessDir) && @is_writable($fallbackSessDir)) ? $fallbackSessDir : sys_get_temp_dir();
+} else {
+	$config['sess_save_path'] = NULL;
+}
 $config['sess_match_ip'] = FALSE;
 $config['sess_time_to_update'] = 300;
 $config['sess_regenerate_destroy'] = FALSE;

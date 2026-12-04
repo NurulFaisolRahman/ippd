@@ -402,21 +402,14 @@ public function ResetTempFilter() {
         $data['NamaInstansi'] = isset($_SESSION['NamaInstansi']) ? $_SESSION['NamaInstansi'] : '';
         
         // Ambil nama wilayah
-        $data['NamaWilayah'] = '';
-        if ($KodeWilayah) {
-            $wilayah = $this->db->select('Nama')->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
-        }
+        $data['NamaWilayah'] = $KodeWilayah ? fc_get_wilayah_name($this->db, $KodeWilayah) : '';
         
         // Filter Instansi yang dipilih (untuk NON role 4)
         $filter_instansi_id = $this->input->get('instansi_id', TRUE);
         $data['FilterInstansiId'] = $filter_instansi_id;
         
         // Data provinsi untuk dropdown filter
-        $data['Provinsi'] = $this->db->where("Kode LIKE '__'")
-                                     ->order_by('Nama')
-                                     ->get('kodewilayah')
-                                     ->result_array();
+        $data['Provinsi'] = fc_get_provinces($this->db);
         
         // ========== AMBIL DAFTAR INSTANSI UNTUK FILTER ==========
         $data['ListInstansi'] = [];
@@ -686,16 +679,7 @@ public function GetListKabKota() {
     }
     
     $prov2 = substr(trim($kode_provinsi), 0, 2);
-    $kode_pattern = $prov2 . '.%';
-    
-    $kabkota = $this->db
-        ->select('Kode, Nama')
-        ->from('kodewilayah')
-        ->where('Kode LIKE', $kode_pattern)
-        ->where('LENGTH(REPLACE(Kode, ".", "")) = 4', null, false)
-        ->order_by('Nama', 'ASC')
-        ->get()
-        ->result_array();
+    $kabkota = fc_get_kabkota($this->db, $prov2);
     
     $this->output
         ->set_content_type('application/json')
@@ -706,10 +690,7 @@ public function GetListKabKota() {
      * Get list Provinsi
      */
     public function GetListProvinsi() {
-        $provinsi = $this->db->where("Kode LIKE '__'")
-                             ->order_by('Nama')
-                             ->get('kodewilayah')
-                             ->result_array();
+        $provinsi = fc_get_provinces($this->db);
         
         $this->output
             ->set_content_type('application/json')
@@ -19612,8 +19593,7 @@ public function updateStatusPerjanjianKinerja() {
         
         // Ambil Nama Wilayah jika ada
         if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $Data['NamaWilayah'] = fc_get_wilayah_name($this->db, $KodeWilayah);
         }
         
         // List Instansi
@@ -21837,8 +21817,7 @@ public function updateStatusPerjanjianKinerja() {
         $Data['ControllerName'] = 'Instansi';
 
         if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $Data['NamaWilayah'] = fc_get_wilayah_name($this->db, $KodeWilayah);
         }
 
         $Data['ListInstansi'] = [];
@@ -21990,8 +21969,7 @@ public function updateStatusPerjanjianKinerja() {
         $Data['ControllerName'] = 'Instansi';
 
         if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $Data['NamaWilayah'] = fc_get_wilayah_name($this->db, $KodeWilayah);
         }
 
         $Data['ListInstansi'] = [];
@@ -22434,8 +22412,7 @@ public function updateStatusPerjanjianKinerja() {
         
         // Ambil Nama Wilayah jika ada
         if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $Data['NamaWilayah'] = fc_get_wilayah_name($this->db, $KodeWilayah);
         }
         
         // List Instansi
@@ -23060,8 +23037,7 @@ public function updateStatusPerjanjianKinerja() {
         
         // Ambil Nama Wilayah jika ada
         if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $Data['NamaWilayah'] = fc_get_wilayah_name($this->db, $KodeWilayah);
         }
         
         // List Instansi
@@ -24678,8 +24654,7 @@ public function updateStatusPerjanjianKinerja() {
         $Data['ControllerName'] = 'Instansi';
         
         if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $Data['NamaWilayah'] = fc_get_wilayah_name($this->db, $KodeWilayah);
         }
         
         // List Instansi
@@ -25409,8 +25384,7 @@ public function updateStatusPerjanjianKinerja() {
         $Data['ControllerName'] = 'Instansi';
         
         if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $Data['NamaWilayah'] = fc_get_wilayah_name($this->db, $KodeWilayah);
         }
         
         // List Instansi
@@ -26977,8 +26951,7 @@ public function updateStatusPerjanjianKinerja() {
         $Data['ControllerName'] = 'Instansi';
 
         if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $Data['NamaWilayah'] = fc_get_wilayah_name($this->db, $KodeWilayah);
         }
 
         $this->db->select('id, nama')->from('akun_instansi')->where('deleted_at IS NULL');
@@ -30595,28 +30568,11 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         $pn2a_grouped = [];
         $letters = [1=>'a', 2=>'b', 3=>'c', 4=>'d', 5=>'e', 6=>'f', 7=>'g', 8=>'h'];
 
-        // Siapkan kamus Nomenklatur Program RPJMD Daerah (level program / 2 titik)
-        $allNomenklaturProgs = [];
-        if ($this->db->table_exists('nomenklaturkabupaten')) {
-            $resNomenKab = $this->db->select('Kode, Nomenklatur')
-                ->from('nomenklaturkabupaten')
-                ->where('(LENGTH(Kode) - LENGTH(REPLACE(Kode, ".", ""))) = 2', NULL, FALSE)
-                ->order_by('Kode', 'ASC')
-                ->get()->result_array();
-            foreach ($resNomenKab as $rn) {
-                $allNomenklaturProgs[$rn['Kode']] = $rn['Nomenklatur'];
-            }
-        }
-        if ($this->db->table_exists('nomenklaturprovinsi')) {
-            $resNomenProv = $this->db->select('Kode, Nomenklatur')
-                ->from('nomenklaturprovinsi')
-                ->where('(LENGTH(Kode) - LENGTH(REPLACE(Kode, ".", ""))) = 2', NULL, FALSE)
-                ->order_by('Kode', 'ASC')
-                ->get()->result_array();
-            foreach ($resNomenProv as $rn) {
-                if (!isset($allNomenklaturProgs[$rn['Kode']])) {
-                    $allNomenklaturProgs[$rn['Kode']] = $rn['Nomenklatur'];
-                }
+        // Siapkan kamus Nomenklatur Program RPJMD Daerah (level program / 2 titik) via fast cache
+        $allNomenklaturProgs = fc_get_nomenklatur_progs($this->db, 'nomenklaturkabupaten');
+        foreach (fc_get_nomenklatur_progs($this->db, 'nomenklaturprovinsi') as $k => $nom) {
+            if (!isset($allNomenklaturProgs[$k])) {
+                $allNomenklaturProgs[$k] = $nom;
             }
         }
 
@@ -31781,9 +31737,9 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         // Sinkronisasi dengan Menu SPM Nasional di RPJMN (tabel spm) & Menu SPM Daerah di RPJMD (tabel ikd & indikator_sasaran)
         $namaWil = 'Kabupaten/Kota';
         if (!empty($KodeWilayah)) {
-            $w = $this->db->select('Nama')->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            if (!empty($w['Nama'])) {
-                $namaWil = ucwords(strtolower($w['Nama']));
+            $wNama = fc_get_wilayah_name($this->db, $KodeWilayah);
+            if (!empty($wNama)) {
+                $namaWil = ucwords(strtolower($wNama));
                 $namaWil = str_ireplace('kab. ', 'Kab ', $namaWil);
             }
         }
@@ -34007,19 +33963,10 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
 
             // Jangan fallback query tanpa kode_wilayah agar data daerah lain tidak tertampil
 
-            // Lookup map nomenklatur resmi
+            // Lookup map nomenklatur resmi via fast cache
             $isProvinsi = (strlen($KodeWilayah) <= 2 && !empty($KodeWilayah));
             $nomenTable = $isProvinsi ? 'nomenklaturprovinsi' : 'nomenklaturkabupaten';
-            $nomenMap = [];
-            if ($this->db->table_exists($nomenTable)) {
-                $nomenRows = $this->db->select('Kode, Nomenklatur')
-                    ->from($nomenTable)
-                    ->where('(LENGTH(Kode) - LENGTH(REPLACE(Kode, ".", ""))) = 2', NULL, FALSE)
-                    ->get()->result_array();
-                foreach ($nomenRows as $nr) {
-                    $nomenMap[$nr['Kode']] = trim($nr['Nomenklatur']);
-                }
-            }
+            $nomenMap = array_map('trim', fc_get_nomenklatur_progs($this->db, $nomenTable));
 
             foreach ($pRows as $p) {
                 $pId = $p['id'];
@@ -34933,6 +34880,14 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         if (empty($KodeWilayah)) $KodeWilayah = '35.10';
         if (empty($tahun)) $tahun = '2026';
 
+        if (fc_schema_flag_exists('ippd_schema_v2')) {
+            if ($KodeWilayah === '35.10' && !fc_schema_flag_exists('ippd_seed_35_10')) {
+                $this->seed_ippd_missing_tables($KodeWilayah, $tahun);
+                fc_schema_flag_set('ippd_seed_35_10');
+            }
+            return;
+        }
+
         if (!$this->db->table_exists('ippd_penilaian')) {
             $this->db->query("CREATE TABLE IF NOT EXISTS `ippd_penilaian` (
                 `id` INT(11) NOT NULL AUTO_INCREMENT,
@@ -35136,6 +35091,10 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
 
         // Auto-seed data default langsung ke database jika tabel belum memiliki data di hosting
         $this->seed_ippd_missing_tables($KodeWilayah, $tahun);
+        fc_schema_flag_set('ippd_schema_v2');
+        if ($KodeWilayah === '35.10') {
+            fc_schema_flag_set('ippd_seed_35_10');
+        }
     }
 
 
@@ -35444,7 +35403,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             }
         }
 
-        $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         $Data['IsLoggedIn'] = $is_logged_in;
         $Data['KodeWilayah'] = $KodeWilayah;
         $Data['NamaWilayah'] = '';
@@ -35475,8 +35434,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         $Data['ControllerName'] = 'Instansi';
 
         if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $Data['NamaWilayah'] = fc_get_wilayah_name($this->db, $KodeWilayah);
         }
 
         $Data['ListTahun'] = [2025, 2026, 2027, 2028, 2029];

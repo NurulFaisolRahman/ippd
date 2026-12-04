@@ -17,11 +17,11 @@ class Super extends CI_Controller {
 	}
 
   function GetListProvinsi(){
-    echo json_encode($this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array());
+    echo json_encode(fc_get_provinces($this->db));
   }
 
   function GetListKabKota(){
-    echo json_encode($this->db->where("Kode LIKE "."'".$_POST['Kode'].".%"."' AND length(Kode) = 5")->get("kodewilayah")->result_array());
+    echo json_encode(fc_get_kabkota($this->db, $_POST['Kode'] ?? ''));
   }
 
   public function Akun() {
@@ -104,7 +104,7 @@ class Super extends CI_Controller {
 
   public function VisiRPJPD(){
 		$Header['Halaman'] = 'RPJPD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Visi'] = $this->db->query("SELECT v.*,k.* FROM visirpjpdp as v, kodewilayah as k WHERE v.KodeWilayah = k.Kode AND v.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/VisiRPJPD',$Data);
@@ -149,7 +149,7 @@ class Super extends CI_Controller {
 
   public function MisiRPJPD(){
 		$Header['Halaman'] = 'RPJPD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Misi'] = $this->db->query("SELECT v.*,m.*,k.* FROM visirpjpdp as v,misirpjpdp as m, kodewilayah as k WHERE m._Id = v.Id AND m.KodeWilayah = k.Kode AND m.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/MisiRPJPD',$Data);
@@ -190,7 +190,7 @@ class Super extends CI_Controller {
   
   public function TujuanRPJPD(){
 		$Header['Halaman'] = 'RPJPD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Tujuan'] = $this->db->query("SELECT v.Id as IdVisi,v.TahunMulai,v.TahunAkhir,m.Id as IdMisi,m.Misi,t.*,k.* FROM visirpjpdp as v,misirpjpdp as m,tujuanrpjpdp as t, kodewilayah as k WHERE t._Id = m.Id AND m._Id = v.Id AND v.KodeWilayah = k.Kode AND t.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/TujuanRPJPD',$Data);
@@ -231,7 +231,7 @@ class Super extends CI_Controller {
 
   public function SasaranRPJPD(){
 		$Header['Halaman'] = 'RPJPD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Sasaran'] = $this->db->query("SELECT v.Id as IdVisi,v.TahunMulai,v.TahunAkhir,t.Id as IdTujuan,t.Tujuan,s.*,k.* FROM visirpjpdp as v,misirpjpdp as m,tujuanrpjpdp as t,sasaranrpjpdp as s, kodewilayah as k WHERE s._Id = t.Id AND t._Id = m.Id AND m._Id = v.Id AND v.KodeWilayah = k.Kode AND s.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/SasaranRPJPD',$Data);
@@ -268,7 +268,7 @@ class Super extends CI_Controller {
 
   public function TahapanRPJPD(){
 		$Header['Halaman'] = 'RPJPD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Tahapan'] = $this->db->query("SELECT v.*,t.*,k.* FROM visirpjpdp as v,tahapanrpjpdp as t, kodewilayah as k WHERE t._Id = v.Id AND t.KodeWilayah = k.Kode AND t.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/TahapanRPJPD',$Data);
@@ -305,7 +305,7 @@ class Super extends CI_Controller {
 
   public function VisiRPJMD(){
 		$Header['Halaman'] = 'RPJMD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Visi'] = $this->db->query("SELECT v.*,k.* FROM visirpjmdp as v, kodewilayah as k WHERE v.KodeWilayah = k.Kode AND v.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/VisiRPJMD',$Data);
@@ -350,7 +350,7 @@ class Super extends CI_Controller {
 
   public function MisiRPJMD(){
 		$Header['Halaman'] = 'RPJMD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Misi'] = $this->db->query("SELECT v.*,m.*,k.* FROM visirpjmdp as v,misirpjmdp as m, kodewilayah as k WHERE m._Id = v.Id AND m.KodeWilayah = k.Kode AND m.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/MisiRPJMD',$Data);
@@ -391,7 +391,7 @@ class Super extends CI_Controller {
   
   public function TujuanRPJMD(){
 		$Header['Halaman'] = 'RPJMD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Tujuan'] = $this->db->query("SELECT v.Id as IdVisi,v.TahunMulai,v.TahunAkhir,m.Id as IdMisi,m.Misi,t.*,k.* FROM visirpjmdp as v,misirpjmdp as m,tujuanrpjmdp as t, kodewilayah as k WHERE t._Id = m.Id AND m._Id = v.Id AND v.KodeWilayah = k.Kode AND t.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/TujuanRPJMD',$Data);
@@ -432,7 +432,7 @@ class Super extends CI_Controller {
 
   public function SasaranRPJMD(){
 		$Header['Halaman'] = 'RPJMD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Sasaran'] = $this->db->query("SELECT v.Id as IdVisi,v.TahunMulai,v.TahunAkhir,t.Id as IdTujuan,t.Tujuan,s.*,k.* FROM visirpjmdp as v,misirpjmdp as m,tujuanrpjmdp as t,sasaranrpjmdp as s, kodewilayah as k WHERE s._Id = t.Id AND t._Id = m.Id AND m._Id = v.Id AND v.KodeWilayah = k.Kode AND s.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/SasaranRPJMD',$Data);
@@ -469,7 +469,7 @@ class Super extends CI_Controller {
 
   public function TahapanRPJMD(){
 		$Header['Halaman'] = 'RPJMD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['Tahapan'] = $this->db->query("SELECT v.*,t.*,k.* FROM visirpjmdp as v,tahapanrpjmdp as t, kodewilayah as k WHERE t._Id = v.Id AND t.KodeWilayah = k.Kode AND t.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/TahapanRPJMD',$Data);
@@ -507,7 +507,7 @@ class Super extends CI_Controller {
   
   public function IUPRPJPD(){
 		$Header['Halaman'] = 'RPJPD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['IUP'] = $this->db->query("SELECT v.*,i.*,k.* FROM visirpjpdp as v,iuprpjpdp as i, kodewilayah as k WHERE i._Id = v.Id AND i.KodeWilayah = k.Kode AND i.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/IUPRPJPD',$Data);
@@ -544,7 +544,7 @@ class Super extends CI_Controller {
 
   public function IUPRPJMD(){
 		$Header['Halaman'] = 'RPJMD';
-    $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+    $Data['Provinsi'] = fc_get_provinces($this->db);
     $Data['IUP'] = $this->db->query("SELECT v.*,i.*,k.* FROM visirpjmdp as v,iuprpjmdp as i, kodewilayah as k WHERE i._Id = v.Id AND i.KodeWilayah = k.Kode AND i.deleted_at IS NULL")->result_array();
 		$this->load->view('Super/header',$Header);
 		$this->load->view('Super/IUPRPJMD',$Data);

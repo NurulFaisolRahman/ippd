@@ -1460,6 +1460,9 @@
 
   <script>
     var BaseURL = '<?= base_url(); ?>';
+    if (typeof window !== 'undefined' && window.location && window.location.protocol === 'https:' && BaseURL.indexOf('http://') === 0) {
+      BaseURL = BaseURL.replace(/^http:\/\//i, 'https://');
+    }
 
     jQuery(document).ready(function($) {
 
@@ -1538,7 +1541,12 @@
           Password: password 
         };
 
-        $.post(BaseURL + "Home/Login", LoginData)
+        $.ajax({
+          url: BaseURL + "Home/Login",
+          type: "POST",
+          data: LoginData,
+          timeout: 20000
+        })
           .done(function(Respon) {
             Respon = (Respon + '').trim();
 
@@ -1567,7 +1575,15 @@
             }
           })
           .fail(function(xhr, status, error) {
-            showAlert('Terjadi gangguan jaringan atau server. Silakan coba lagi.');
+            var errMsg = 'Terjadi gangguan jaringan atau server. Silakan coba lagi.';
+            if (status === 'timeout') {
+              errMsg = 'Koneksi ke server melebihi batas waktu (timeout). Periksa jaringan Anda.';
+            } else if (xhr && xhr.status === 0) {
+              errMsg = 'Tidak dapat terhubung ke server (periksa protokol http/https, koneksi internet, atau pemblokiran browser).';
+            } else if (xhr && xhr.status >= 400) {
+              errMsg = 'Gangguan server (HTTP ' + xhr.status + '). Silakan coba lagi atau hubungi admin.';
+            }
+            showAlert(errMsg);
             btn.prop('disabled', false);
             btnText.html('<b>Masuk Sekarang</b>');
             btnIcon.removeClass('d-none');

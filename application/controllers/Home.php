@@ -34,8 +34,8 @@ class Home extends CI_Controller {
 	}
 
 	public function Login(){  
-		$username = trim(htmlentities($this->input->post('Username', TRUE)));
-		$password = $this->input->post('Password');
+		$username = trim((string)$this->input->post('Username', TRUE));
+		$password = (string)$this->input->post('Password');
 
 		if (empty($username) || empty($password)) {
 			echo "Username dan Password wajib diisi!";
@@ -71,9 +71,13 @@ class Home extends CI_Controller {
 						'isLoggedIn' => true,
 						'Admin' => true, 
 						'Level' => $level,
+						'Username' => $akun['Username'],
 						'KodeWilayah' => ''
 					);
 					$this->session->set_userdata($Session);
+					foreach ($Session as $sk => $sv) {
+						$_SESSION[$sk] = $sv;
+					}
 					echo $level;
 					return;
 					
@@ -95,6 +99,9 @@ class Home extends CI_Controller {
 						}
 					}
 					$this->session->set_userdata($Session);
+					foreach ($Session as $sk => $sv) {
+						$_SESSION[$sk] = $sv;
+					}
 					echo $level;
 					return;
 					
@@ -104,9 +111,20 @@ class Home extends CI_Controller {
 						'Admin' => true, 
 						'Provinsi' => '', 
 						'Level' => $level, 
+						'Username' => $akun['Username'],
 						'KodeWilayah' => isset($akun['KodeWilayah']) ? $akun['KodeWilayah'] : ''
 					);
+					if (!empty($Session['KodeWilayah'])) {
+						$wil = $this->db->where('Kode', $Session['KodeWilayah'])->get('kodewilayah')->row_array();
+						if ($wil) {
+							$Session['NamaWilayah'] = $wil['Nama'];
+							$Session['NamaDaerah']  = $wil['Nama'];
+						}
+					}
 					$this->session->set_userdata($Session);
+					foreach ($Session as $sk => $sv) {
+						$_SESSION[$sk] = $sv;
+					}
 					echo $level;
 					return;
 					

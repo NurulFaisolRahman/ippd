@@ -542,13 +542,12 @@
     $LoginInfo = $_SESSION['Username'] ?? 'Provinsi';
 
     if (!empty($KodeWilayah)) {
-      $rowWilayah = $this->db->select('Nama')
-        ->from('kodewilayah')
-        ->where('Kode', $KodeWilayah)
-        ->limit(1)
-        ->get()
-        ->row_array();
-      $NamaProvinsi = $rowWilayah['Nama'] ?? '';
+      $NamaProvinsi = $_SESSION['NamaDaerah'] ?? ($_SESSION['NamaWilayah'] ?? '');
+      if (empty($NamaProvinsi)) {
+        $NamaProvinsi = function_exists('fc_get_wilayah_name')
+          ? fc_get_wilayah_name($this->db, $KodeWilayah)
+          : (($this->db->select('Nama')->from('kodewilayah')->where('Kode', $KodeWilayah)->limit(1)->get()->row_array()['Nama'] ?? ''));
+      }
     }
   } elseif (!empty($_SESSION['Username'])) {
     $LoginInfo = $_SESSION['Username'];

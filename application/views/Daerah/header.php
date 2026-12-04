@@ -314,14 +314,12 @@ $isVerifikator = (
     $KodeWilayah = $_SESSION['KodeWilayah'] ?? '';
 
     if (!empty($KodeWilayah)) {
-      // Ambil nama daerah dari tabel kodewilayah
-      $rowWilayah = $this->db->select('Nama')
-        ->from('kodewilayah')
-        ->where('Kode', $KodeWilayah)
-        ->limit(1)
-        ->get()
-        ->row_array();
-      $NamaDaerah = $rowWilayah['Nama'] ?? '';
+      $NamaDaerah = $_SESSION['NamaDaerah'] ?? ($_SESSION['NamaWilayah'] ?? '');
+      if (empty($NamaDaerah)) {
+        $NamaDaerah = function_exists('fc_get_wilayah_name')
+          ? fc_get_wilayah_name($this->db, $KodeWilayah)
+          : (($this->db->select('Nama')->from('kodewilayah')->where('Kode', $KodeWilayah)->limit(1)->get()->row_array()['Nama'] ?? ''));
+      }
     }
   } elseif (isset($_SESSION['Level']) && (int)$_SESSION['Level'] === 4) {
     if (!empty($_SESSION['NamaInstansi'])) {
@@ -344,13 +342,12 @@ $isVerifikator = (
     // Ambil nama daerah berdasarkan KodeWilayah instansi
     $KodeWilayahInst = $_SESSION['KodeWilayah'] ?? '';
     if (!empty($KodeWilayahInst)) {
-      $rowWilayahInst = $this->db->select('Nama')
-        ->from('kodewilayah')
-        ->where('Kode', $KodeWilayahInst)
-        ->limit(1)
-        ->get()
-        ->row_array();
-      $NamaDaerah = $rowWilayahInst['Nama'] ?? '';
+      $NamaDaerah = $_SESSION['NamaDaerah'] ?? ($_SESSION['NamaWilayah'] ?? '');
+      if (empty($NamaDaerah)) {
+        $NamaDaerah = function_exists('fc_get_wilayah_name')
+          ? fc_get_wilayah_name($this->db, $KodeWilayahInst)
+          : (($this->db->select('Nama')->from('kodewilayah')->where('Kode', $KodeWilayahInst)->limit(1)->get()->row_array()['Nama'] ?? ''));
+      }
     }
   } elseif (isset($_SESSION['Level']) && !empty($_SESSION['NamaInstansi'])) {
     $LoginInfo = $_SESSION['NamaInstansi'];

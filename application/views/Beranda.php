@@ -403,7 +403,7 @@
     <!-- Navbar -->
     <nav class="navbar">
         <div class="navbar-container">
-            <a href="/ippd/Beranda" class="navbar-brand">
+            <a href="<?= base_url('Beranda'); ?>" class="navbar-brand">
                 <i class="fas fa-chart-line"></i>
                 Sistem Perencanaan Daerah
             </a>
@@ -706,7 +706,7 @@
         // Login function
         function Login() {
             // Redirect to Login page or clear session
-            window.location.href = '/ippd/Home';
+            window.location.href = '<?= base_url('Home'); ?>';
         }
 
         // Mobile menu handling

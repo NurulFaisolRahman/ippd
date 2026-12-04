@@ -106,17 +106,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 
         public function GetListProvinsi() {
-                echo json_encode($this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array());
+                echo json_encode(fc_get_provinces($this->db));
             }
 
             // Fungsi untuk mendapatkan daftar kabupaten/kota berdasarkan kode provinsi
             public function GetListKabKota() {
                 $kode_provinsi = $this->input->post('Kode', TRUE);
-                echo json_encode($this->db->where("Kode LIKE '$kode_provinsi.__'")
-                                        ->where('LENGTH(REPLACE(Kode, ".", "")) = 4')
-                                        ->order_by('Nama')
-                                        ->get('kodewilayah')
-                                        ->result_array());
+                echo json_encode(fc_get_kabkota($this->db, $kode_provinsi));
             }
 
                 // ============================================================
@@ -401,7 +397,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $Header['Halaman'] = 'RPJPD';
                 
                 // Data Provinsi untuk filter
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 // Tentukan KodeWilayah
                 $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
@@ -751,7 +747,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
         public function MisiRPJPD() {
             $Header['Halaman'] = 'RPJPD';
             // Ambil data provinsi
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             // Tentukan KodeWilayah
             $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
@@ -951,7 +947,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
         public function TujuanRPJPD() {
                 $Header['Halaman'] = 'RPJPD';
 
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                             (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : '');
@@ -1083,7 +1079,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
         public function SasaranRPJPD() {
                 $Header['Halaman'] = 'RPJPD';
 
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array(); 
+            $Data['Provinsi'] = fc_get_provinces($this->db); 
 
                 $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                             (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : '');
@@ -1200,7 +1196,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $Header['Halaman'] = 'Tahapan Arah Kebijakan';
                 
                 // Ambil daftar provinsi untuk filter
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 // Tentukan KodeWilayah
                 $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
@@ -1554,7 +1550,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $Header['Halaman'] = 'Sasaran Pokok dan IUP';
                 
                 // Ambil daftar provinsi untuk filter
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 // Tentukan KodeWilayah
                 $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
@@ -2504,7 +2500,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             
             public function VisiRPJMD() {
             $Header['Halaman'] = 'RPJMD';
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             $KodeWilayah = $this->session->userdata('KodeWilayah') 
                         ?? $this->session->userdata('TempKodeWilayah') 
@@ -2930,7 +2926,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
         public function MisiRPJMD() {
                 $Header['Halaman'] = 'RPJMD';
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                             (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : '');
@@ -3183,7 +3179,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
         public function TujuanRPJMD() {
                 $Header['Halaman'] = 'RPJMD';
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                             (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : '');
@@ -3491,7 +3487,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
         public function SasaranRPJMD() {
                 $Header['Halaman'] = 'RPJMD';
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                             (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : '');
@@ -4536,7 +4532,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
         public function TahapanRPJMD() {
                 $Header['Halaman'] = 'RPJMD';
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                             (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : '');
@@ -4863,7 +4859,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             }
 
             // Provinsi (filter untuk pengguna yang belum login)
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                         (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : 
@@ -5157,7 +5153,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
 
             // Provinsi (filter untuk pengguna yang belum login)
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                         (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : 
@@ -5680,7 +5676,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
 
             // Provinsi (filter untuk pengguna yang belum login / admin)
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             // Jika login sebagai daerah, gunakan sesi KodeWilayah login
             if (isset($_SESSION['Level']) && $_SESSION['Level'] == 3 && !empty($_SESSION['KodeWilayah'])) {
@@ -7732,7 +7728,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 }
 
                 $Data = [];
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 if ($KodeWilayah) {
                     $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
@@ -8668,7 +8664,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 }
 
                 $Data = [];
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 if ($KodeWilayah) {
                     $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
@@ -9414,7 +9410,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
             log_message('debug', 'KodeWilayah diterima: ' . $KodeWilayah);
 
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             $query = $this->db->query("
                 SELECT DISTINCT TahunMulai, TahunAkhir 
@@ -10440,7 +10436,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 log_message('debug', 'KodeWilayah diterima: ' . $KodeWilayah);
 
                 // Ambil daftar provinsi untuk filter
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 // Ambil periode dari RPJMD
                 $Data['Periods'] = [];
@@ -10631,7 +10627,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                         (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : '');
 
             // Daftar Provinsi untuk filter
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             $provKode = !empty($KodeWilayah) ? substr($KodeWilayah, 0, 2) : '';
             
@@ -10879,7 +10875,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                         (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : '');
 
             $Data = [];
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
             
             // PERBAIKAN: Selalu inisialisasi variabel default
             $Data['KodeWilayah'] = $KodeWilayah;  // Bisa kosong jika belum filter
@@ -11626,7 +11622,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
         public function UrusanPD() {
             $Header['Halaman'] = 'Daerah';
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->get("kodewilayah")->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] :
                         (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : '');
@@ -11737,7 +11733,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
         
         $Data['KodeWilayah'] = $KodeWilayah;
         $Data['NamaWilayah'] = '';
-        $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         
         // Perangkat Daerah untuk dropdown
         $Data['PerangkatDaerah'] = [];
@@ -15596,7 +15592,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $Header['Halaman'] = 'Tema Pembangunan';
                 
                 // Ambil daftar provinsi untuk filter
-                $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+                $Data['Provinsi'] = fc_get_provinces($this->db);
 
                 // Tentukan KodeWilayah
                 $KodeWilayah = $this->_getKodeWilayah();
@@ -16299,7 +16295,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             $this->_initCascadingTables();
 
             // Provinsi (untuk filter wilayah jika belum ada di session)
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                         (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : 
@@ -17846,7 +17842,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             }
 
             // Provinsi (untuk filter wilayah jika belum ada di session)
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                         (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : 
@@ -18733,7 +18729,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
 
             // Provinsi (untuk filter wilayah jika belum ada di session)
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             $KodeWilayah = isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : 
                         (isset($_SESSION['TempKodeWilayah']) ? $_SESSION['TempKodeWilayah'] : 
@@ -19342,7 +19338,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                         ($this->input->get('KodeWilayah', TRUE) ?: $this->input->post('KodeWilayah', TRUE)));
 
             $isProvinsi = (strlen($KodeWilayah) == 2);
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             if ($KodeWilayah) {
                 $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
@@ -20061,7 +20057,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                         ($this->input->get('KodeWilayah', TRUE) ?: $this->input->post('KodeWilayah', TRUE)));
 
             $isProvinsi = (strlen($KodeWilayah) == 2);
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
 
             if ($KodeWilayah) {
                 $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
@@ -28046,7 +28042,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             $tahun = $this->input->get('tahun', TRUE) ?: date('Y');
             
             // Data untuk filter
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
             $Data['KodeWilayah'] = $KodeWilayah;
             $Data['TahunAktif'] = $tahun;
             
@@ -30705,7 +30701,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
         }
         
-        $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         
         // Ambil data indikator utama dengan perihal terpisah
         $Data['IndikatorUtama'] = [];
@@ -31489,7 +31485,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             }
             
             // Data Provinsi untuk filter
-            $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+            $Data['Provinsi'] = fc_get_provinces($this->db);
             
             // Data Prioritas Nasional untuk dropdown
             $Data['PrioritasNasional'] = $this->db
@@ -32422,7 +32418,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
         }
         
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         
         // Data Perangkat Daerah untuk dropdown
         $Data['PerangkatDaerah'] = [];
@@ -33484,7 +33480,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
     public function RAPBDTabel1() {
         $Header['Halaman'] = 'Ringkasan RAPBD';
         
-        $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         $KodeWilayah = $this->input->get('kodewilayah', TRUE);
         $HasFiltered = false;
         if (isset($_SESSION['KodeWilayah'])) {
@@ -33750,7 +33746,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
     public function RAPBDTabel2() {
         $Header['Halaman'] = 'RAPBD Tabel 2';
         
-        $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         $KodeWilayah = $this->input->get('kodewilayah', TRUE);
         $HasFiltered = false;
         if (isset($_SESSION['KodeWilayah'])) {
@@ -34938,7 +34934,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
     public function APBD() {
         $Header['Halaman'] = 'APBD';
         
-        $Data['Provinsi'] = $this->db->where("Kode LIKE '__'")->order_by('Nama')->get('kodewilayah')->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         $KodeWilayah = $this->_getKodeWilayah();
 
         $tahun = $this->input->get('tahun', TRUE);
