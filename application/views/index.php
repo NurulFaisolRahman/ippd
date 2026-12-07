@@ -1119,10 +1119,10 @@
             <form id="formLogin" onsubmit="return false;" autocomplete="on">
               
               <div class="custom-input-group">
-                <label for="Username">Username / Kode Instansi</label>
+                <label for="Username">Username / Nama Perangkat Daerah / Kode Instansi</label>
                 <div class="input-wrapper">
                   <i class="fas fa-user input-icon"></i>
-                  <input type="text" class="form-control" id="Username" autocomplete="username" placeholder="Masukkan username atau kode instansi" required>
+                  <input type="text" class="form-control" id="Username" autocomplete="username" placeholder="Masukkan username, nama perangkat daerah, atau kode instansi" required>
                 </div>
               </div>
 

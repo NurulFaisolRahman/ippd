@@ -83,6 +83,7 @@
                   <tr>
                     <th style="width:40px; min-width:40px;">NO</th>
                     <th style="min-width:100px;">KODE INSTANSI</th>
+                    <th style="min-width:130px;">USERNAME</th>
                     <th style="min-width:200px;">NAMA PERANGKAT DAERAH</th>
                     <th style="min-width:180px;">URUSAN</th>
                     <th style="min-width:150px;">INDUK KEMENTERIAN</th>
@@ -108,6 +109,9 @@
                         </td>
                         <td class="text-center header-clickable" onclick="toggleDetails('<?= $key['id'] ?>', this)" style="font-weight:bold;color:#007bff;">
                           <?= html_escape($key['kode_instansi'] ?? '-') ?>
+                        </td>
+                        <td class="header-clickable" onclick="toggleDetails('<?= $key['id'] ?>', this)" style="font-weight:600; color:#0f766e;">
+                          <?= !empty($key['username']) ? html_escape($key['username']) : '<span class="text-muted">-</span>' ?>
                         </td>
                         <td class="uraian header-clickable" onclick="toggleDetails('<?= $key['id'] ?>', this)" style="font-weight:bold;">
                           <?= html_escape($key['nama']) ?>
@@ -139,6 +143,7 @@
                                 data-id="<?= $key['id'] ?>"
                                 data-kode-instansi="<?= htmlspecialchars($key['kode_instansi'] ?? '', ENT_QUOTES) ?>"
                                 data-nama="<?= htmlspecialchars($key['nama'] ?? '', ENT_QUOTES) ?>"
+                                data-username="<?= htmlspecialchars($key['username'] ?? '', ENT_QUOTES) ?>"
                                 data-tahun-mulai="<?= htmlspecialchars($key['tahun_mulai'] ?? '', ENT_QUOTES) ?>"
                                 data-tahun-akhir="<?= htmlspecialchars($key['tahun_akhir'] ?? '', ENT_QUOTES) ?>"
                                 data-idkementerian="<?= htmlspecialchars($key['idkementerian'] ?? '', ENT_QUOTES) ?>"
@@ -159,7 +164,7 @@
                       <!-- DETAIL ROW - SUB UNIT -->
                       <?php if (!empty($key['sub_unit'])) { ?>
                         <tr class="detail-row detail-hidden" data-instansi-id="<?= $key['id'] ?>">
-                          <td colspan="<?= (isset($_SESSION['Level']) && $_SESSION['Level'] == 3) ? '10' : '7' ?>" style="padding:0;">
+                          <td colspan="<?= (isset($_SESSION['Level']) && $_SESSION['Level'] == 3) ? '11' : '7' ?>" style="padding:0;">
                             <div class="detail-container">
                               <table class="table table-bordered table-condensed" style="margin:0; font-size:11px; min-width:850px;">
                                 <thead>
@@ -241,7 +246,7 @@
                       <!-- BARIS TAMBAH SUB UNIT - HANYA ROLE 3 -->
                       <?php if (isset($_SESSION['Level']) && $_SESSION['Level'] == 3) { ?>
                         <tr class="detail-row detail-hidden" data-instansi-id="<?= $key['id'] ?>" style="background:#fafafa;">
-                          <td colspan="<?= (isset($_SESSION['Level']) && $_SESSION['Level'] == 3) ? '10' : '7' ?>" class="text-center" style="padding:5px;">
+                          <td colspan="<?= (isset($_SESSION['Level']) && $_SESSION['Level'] == 3) ? '11' : '7' ?>" class="text-center" style="padding:5px;">
                             <button class="btn btn-success btn-sm btn-add-sub-unit"
                                 data-instansi-id="<?= $key['id'] ?>"
                                 data-instansi-nama="<?= html_escape($key['nama']) ?>"
@@ -258,7 +263,7 @@
                     <?php } ?>
                   <?php } else { ?>
                     <tr>
-                      <td colspan="<?= (isset($_SESSION['Level']) && $_SESSION['Level'] == 3) ? '10' : '7' ?>" class="text-center no-data">
+                      <td colspan="<?= (isset($_SESSION['Level']) && $_SESSION['Level'] == 3) ? '11' : '7' ?>" class="text-center no-data">
                         <i class="fa fa-inbox" style="font-size: 40px; display: block; color: #ddd;"></i>
                         <strong>Belum ada data Instansi</strong>
                         <?php if (isset($_SESSION['Level']) && $_SESSION['Level'] == 3) { ?>
@@ -316,11 +321,26 @@
             </div>
           </div>
 
-          <div class="form-group" style="margin-bottom: 18px;">
-            <label for="Username" style="font-weight: 700; font-size: 13px; color: #374151; margin-bottom: 6px; display: block;">
-              Nama Instansi / Perangkat Daerah <span class="text-danger">*</span>
-            </label>
-            <input type="text" class="form-control" id="Username" placeholder="Contoh: Dinas Pendidikan" style="height: 38px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px;">
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group" style="margin-bottom: 18px;">
+                <label for="Username" style="font-weight: 700; font-size: 13px; color: #374151; margin-bottom: 6px; display: block;">
+                  Nama Instansi / Perangkat Daerah <span class="text-danger">*</span>
+                </label>
+                <input type="text" class="form-control" id="Username" placeholder="Contoh: Dinas Pendidikan" style="height: 38px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px;">
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="form-group" style="margin-bottom: 18px;">
+                <label for="LoginUsername" style="font-weight: 700; font-size: 13px; color: #374151; margin-bottom: 6px; display: block;">
+                  Username <span class="text-muted" style="font-weight: 500; font-size: 12px;">(Opsional)</span>
+                </label>
+                <input type="text" class="form-control" id="LoginUsername" placeholder="Opsional, isi jika ingin login pakai username" style="height: 38px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px;">
+                <small id="errLoginUsername" class="text-danger" style="display: none; margin-top: 4px; font-size: 11.5px; font-weight: 600;"></small>
+                <small class="text-muted" style="display: block; margin-top: 4px; font-size: 11.5px;">Boleh diisi atau dikosongkan; dapat dipakai untuk login</small>
+              </div>
+            </div>
           </div>
 
           <!-- INDUK KEMENTERIAN -->
@@ -431,11 +451,26 @@
             </div>
           </div>
 
-          <div class="form-group" style="margin-bottom: 18px;">
-            <label for="_Username" style="font-weight: 700; font-size: 13px; color: #374151; margin-bottom: 6px; display: block;">
-              Nama Instansi / Perangkat Daerah <span class="text-danger">*</span>
-            </label>
-            <input type="text" class="form-control" id="_Username" style="height: 38px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px;">
+          <div class="row">
+            <div class="col-md-6">
+              <div class="form-group" style="margin-bottom: 18px;">
+                <label for="_Username" style="font-weight: 700; font-size: 13px; color: #374151; margin-bottom: 6px; display: block;">
+                  Nama Instansi / Perangkat Daerah <span class="text-danger">*</span>
+                </label>
+                <input type="text" class="form-control" id="_Username" style="height: 38px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px;">
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <div class="form-group" style="margin-bottom: 18px;">
+                <label for="_LoginUsername" style="font-weight: 700; font-size: 13px; color: #374151; margin-bottom: 6px; display: block;">
+                  Username <span class="text-muted" style="font-weight: 500; font-size: 12px;">(Opsional)</span>
+                </label>
+                <input type="text" class="form-control" id="_LoginUsername" placeholder="Opsional, isi jika ingin login pakai username" style="height: 38px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 13px;">
+                <small id="_errLoginUsername" class="text-danger" style="display: none; margin-top: 4px; font-size: 11.5px; font-weight: 600;"></small>
+                <small class="text-muted" style="display: block; margin-top: 4px; font-size: 11.5px;">Boleh diisi atau dikosongkan; dapat dipakai untuk login</small>
+              </div>
+            </div>
           </div>
 
           <!-- INDUK KEMENTERIAN -->
@@ -1619,17 +1654,71 @@
   // =====================================================
   // CRUD INSTANSI
   // =====================================================
+  var EXISTING_INSTANSI_USERNAMES = <?= json_encode(array_values(array_map(function($item) {
+    return [
+      'id' => (int)($item['id'] ?? 0),
+      'username' => trim((string)($item['username'] ?? ''))
+    ];
+  }, array_filter(!empty($Akun) ? $Akun : [], function($item) {
+    return !empty($item['username']) && trim((string)$item['username']) !== '';
+  })))); ?>;
+
+  function findDuplicateInstansiUsername(username, excludeId) {
+    var norm = (username || '').trim().toLowerCase();
+    if (!norm) return false;
+    return EXISTING_INSTANSI_USERNAMES.some(function(item) {
+      if (excludeId && Number(item.id) === Number(excludeId)) return false;
+      return (item.username || '').trim().toLowerCase() === norm;
+    });
+  }
+
+  function setUsernameError(inputSel, errSel, msg) {
+    if (msg) {
+      $(inputSel).css('border-color', '#dc2626');
+      $(errSel).text(msg).show();
+    } else {
+      $(inputSel).css('border-color', '#cbd5e1');
+      $(errSel).text('').hide();
+    }
+  }
+
+  $("#LoginUsername").on('input', function() {
+    var val = $(this).val().trim();
+    if (findDuplicateInstansiUsername(val, 0)) {
+      setUsernameError('#LoginUsername', '#errLoginUsername', 'Username "' + val + '" sudah digunakan! Nama username tidak boleh sama.');
+    } else {
+      setUsernameError('#LoginUsername', '#errLoginUsername', '');
+    }
+  });
+
+  $("#_LoginUsername").on('input', function() {
+    var val = $(this).val().trim();
+    var currentId = $("#Id").val();
+    if (findDuplicateInstansiUsername(val, currentId)) {
+      setUsernameError('#_LoginUsername', '#_errLoginUsername', 'Username "' + val + '" sudah digunakan! Nama username tidak boleh sama.');
+    } else {
+      setUsernameError('#_LoginUsername', '#_errLoginUsername', '');
+    }
+  });
 
   // SIMPAN INSTANSI
   $("#Input").click(function() {
     var kodeInstansi = $("#KodeInstansi").val().trim();
     var nama = $("#Username").val().trim();
+    var loginUsername = $("#LoginUsername").val().trim();
     var password = $("#Password").val().trim();
     var tahunMulai = $("#TahunMulai").val().trim();
     var tahunAkhir = $("#TahunAkhir").val().trim();
 
     if (kodeInstansi == "") return alert('Kode Instansi harus diisi!');
     if (nama == "") return alert('Nama Instansi harus diisi!');
+    if (findDuplicateInstansiUsername(loginUsername, 0)) {
+      var dupMsg = 'Username "' + loginUsername + '" sudah digunakan! Nama username tidak boleh sama.';
+      setUsernameError('#LoginUsername', '#errLoginUsername', dupMsg);
+      alert(dupMsg);
+      $("#LoginUsername").focus();
+      return;
+    }
     if (password == "") return alert('Password harus diisi!');
     if (tahunMulai == "") return alert('Tahun Mulai harus diisi!');
     if (tahunAkhir == "") return alert('Tahun Akhir harus diisi!');
@@ -1637,6 +1726,7 @@
     var payload = {
       kode_instansi: kodeInstansi,
       nama: nama,
+      username: loginUsername,
       password: password,
       tahun_mulai: tahunMulai,
       tahun_akhir: tahunAkhir,
@@ -1653,7 +1743,12 @@
         // Reload dengan mempertahankan posisi
         window.location.reload();
       } else {
-        alert(response.message || res || 'Gagal menyimpan data!');
+        var errMsg = response.message || res || 'Gagal menyimpan data!';
+        if (errMsg.toLowerCase().indexOf('username') !== -1) {
+          setUsernameError('#LoginUsername', '#errLoginUsername', errMsg);
+          $("#LoginUsername").focus();
+        }
+        alert(errMsg);
       }
     }).fail(function() {
       alert('Gagal menghubungi server!');
@@ -1668,6 +1763,7 @@
     var id = $btn.attr('data-id') || $btn.data('id');
     var kodeInstansi = $btn.attr('data-kode-instansi') || '';
     var nama = $btn.attr('data-nama') || '';
+    var loginUsername = $btn.attr('data-username') || '';
     var tm = $btn.attr('data-tahun-mulai') || '';
     var ta = $btn.attr('data-tahun-akhir') || '';
     var idKem = $btn.attr('data-idkementerian') || '';
@@ -1676,6 +1772,8 @@
     $("#Id").val(id);
     $("#_KodeInstansi").val(kodeInstansi);
     $("#_Username").val(nama);
+    $("#_LoginUsername").val(loginUsername);
+    setUsernameError('#_LoginUsername', '#_errLoginUsername', '');
     $("#_Password").val("");
     $("#_TahunMulai").val(tm);
     $("#_TahunAkhir").val(ta);
@@ -1699,19 +1797,29 @@
   $("#Edit").click(function() {
     var kodeInstansi = $("#_KodeInstansi").val().trim();
     var nama = $("#_Username").val().trim();
+    var loginUsername = $("#_LoginUsername").val().trim();
     var password = $("#_Password").val().trim();
     var tahunMulai = $("#_TahunMulai").val().trim();
     var tahunAkhir = $("#_TahunAkhir").val().trim();
+    var currentId = $("#Id").val();
 
     if (kodeInstansi == "") return alert('Kode Instansi harus diisi!');
     if (nama == "") return alert('Nama Instansi harus diisi!');
+    if (findDuplicateInstansiUsername(loginUsername, currentId)) {
+      var dupMsg = 'Username "' + loginUsername + '" sudah digunakan! Nama username tidak boleh sama.';
+      setUsernameError('#_LoginUsername', '#_errLoginUsername', dupMsg);
+      alert(dupMsg);
+      $("#_LoginUsername").focus();
+      return;
+    }
     if (tahunMulai == "") return alert('Tahun Mulai harus diisi!');
     if (tahunAkhir == "") return alert('Tahun Akhir harus diisi!');
 
     var payload = {
-      id: $("#Id").val(),
+      id: currentId,
       kode_instansi: kodeInstansi,
       nama: nama,
+      username: loginUsername,
       password: password,
       tahun_mulai: tahunMulai,
       tahun_akhir: tahunAkhir,
@@ -1728,7 +1836,12 @@
         // Reload dengan mempertahankan posisi
         window.location.reload();
       } else {
-        alert(response.message || res || 'Gagal update data!');
+        var errMsg = response.message || res || 'Gagal update data!';
+        if (errMsg.toLowerCase().indexOf('username') !== -1) {
+          setUsernameError('#_LoginUsername', '#_errLoginUsername', errMsg);
+          $("#_LoginUsername").focus();
+        }
+        alert(errMsg);
       }
     }).fail(function() {
       alert('Gagal menghubungi server!');

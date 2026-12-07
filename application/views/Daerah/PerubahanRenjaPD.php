@@ -40,7 +40,6 @@
     --radius:10px;
     --shadow-md:0 4px 14px rgba(32,201,151,.12);
     --shadow-lg:0 24px 60px rgba(15,110,82,.22);
-    --head-row-h:40px;
   }
 
   *{box-sizing:border-box;}
@@ -203,8 +202,12 @@
   colgroup col.c-pengampu{width:210px;}
   colgroup col.c-opsi{width:64px;}
 
+  .table-renja-main thead{
+    position:sticky;
+    top:0;
+    z-index:6;
+  }
   .table-renja-main thead th{
-    position:sticky; top:0;
     background:var(--slate-100);
     color:var(--slate-700);
     font-size:11.5px;
@@ -216,12 +219,9 @@
     border-right:1px solid var(--slate-200);
     text-align:center;
     vertical-align:middle;
-    z-index:5;
     line-height:1.35;
   }
-  .table-renja-main thead tr:first-child th{ top:0; min-height:var(--head-row-h); }
-  .table-renja-main thead tr:last-child th{ top:var(--head-row-h); }
-  .table-renja-main thead th:first-child{ position:sticky; left:0; z-index:8; }
+  .table-renja-main thead tr:first-child th:first-child{ position:sticky; left:0; z-index:8; }
 
   .table-renja-main tbody td{
     padding:7px 10px;

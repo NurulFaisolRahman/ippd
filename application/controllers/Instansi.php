@@ -13405,36 +13405,22 @@ private function sync_rancangan_detail($renja_header_id, $rancangan_header_id, $
                 $keg_pri_nas = $custom_keg['prioritas_nasional'] ?? $orig_keg_pri_nas;
 
                 $keg_diff_fields = [];
-                if ($rankhir_keg) {
-                    if ($custom_keg['indikator'] !== null && trim($custom_keg['indikator']) !== '' && trim($custom_keg['indikator']) !== trim($orig_keg_ind)) {
-                        $keg_diff_fields['indikator'] = [
-                            'old' => $orig_keg_ind ?: '-',
-                            'new' => $custom_keg['indikator']
-                        ];
-                    }
-                    if ($custom_keg['target'] !== null && trim($custom_keg['target']) !== '' && trim($custom_keg['target']) !== trim($orig_keg_target)) {
-                        $keg_diff_fields['target'] = [
-                            'old' => $orig_keg_target ?: '-',
-                            'new' => $custom_keg['target']
-                        ];
-                    }
-                    if ($custom_keg['satuan'] !== null && trim($custom_keg['satuan']) !== '' && trim($custom_keg['satuan']) !== trim($orig_keg_satuan)) {
-                        $keg_diff_fields['satuan'] = [
-                            'old' => $orig_keg_satuan ?: '-',
-                            'new' => $custom_keg['satuan']
-                        ];
-                    }
-                    if ($custom_keg['kelompok_sasaran'] !== null && trim($custom_keg['kelompok_sasaran']) !== '' && trim($custom_keg['kelompok_sasaran']) !== trim($orig_keg_kelompok)) {
-                        $keg_diff_fields['kelompokSasaran'] = [
-                            'old' => $orig_keg_kelompok ?: '-',
-                            'new' => $custom_keg['kelompok_sasaran']
-                        ];
-                    }
-                    if ($custom_keg['prioritas_nasional'] !== null && trim($custom_keg['prioritas_nasional']) !== '' && trim($custom_keg['prioritas_nasional']) !== trim($orig_keg_pri_nas)) {
-                        $keg_diff_fields['prioritasNasional'] = [
-                            'old' => $orig_keg_pri_nas ?: '-',
-                            'new' => $custom_keg['prioritas_nasional']
-                        ];
+                if ($rankhir_keg && $custom_keg) {
+                    $keg_compare_map = [
+                        'indikator' => ['field' => 'indikator', 'orig' => $orig_keg_ind],
+                        'target' => ['field' => 'target', 'orig' => $orig_keg_target],
+                        'satuan' => ['field' => 'satuan', 'orig' => $orig_keg_satuan],
+                        'kelompok_sasaran' => ['field' => 'kelompokSasaran', 'orig' => $orig_keg_kelompok],
+                        'prioritas_nasional' => ['field' => 'prioritasNasional', 'orig' => $orig_keg_pri_nas],
+                    ];
+                    foreach ($keg_compare_map as $col => $meta) {
+                        $val = $custom_keg[$col] ?? null;
+                        if ($val !== null && trim((string)$val) !== '' && trim((string)$val) !== trim((string)$meta['orig'])) {
+                            $keg_diff_fields[$meta['field']] = [
+                                'old' => $meta['orig'] ?: '-',
+                                'new' => $val
+                            ];
+                        }
                     }
                 }
 
@@ -13504,7 +13490,7 @@ private function sync_rancangan_detail($renja_header_id, $rancangan_header_id, $
                     $sub_bs = $custom_sub['bulan_selesai'] ?? $orig_sub_bs;
 
                     $sub_diff_fields = [];
-                    if ($rankhir_sub) {
+                    if ($rankhir_sub && $custom_sub) {
                         if (abs((float)$sub_rp - (float)$orig_sub_rp) > 0.01) {
                             $sub_diff_fields['rp'] = [
                                 'old' => "Rp " . number_format((float)$orig_sub_rp, 0, ',', '.'),
@@ -13517,47 +13503,24 @@ private function sync_rancangan_detail($renja_header_id, $rancangan_header_id, $
                                 'new' => "Rp " . number_format((float)$sub_n1, 0, ',', '.')
                             ];
                         }
-                        if ($custom_sub['indikator'] !== null && trim($custom_sub['indikator']) !== '' && trim($custom_sub['indikator']) !== trim($orig_sub_ind)) {
-                            $sub_diff_fields['indikator'] = [
-                                'old' => $orig_sub_ind ?: '-',
-                                'new' => $custom_sub['indikator']
-                            ];
-                        }
-                        if ($custom_sub['target'] !== null && trim($custom_sub['target']) !== '' && trim($custom_sub['target']) !== trim($orig_sub_target)) {
-                            $sub_diff_fields['target'] = [
-                                'old' => $orig_sub_target ?: '-',
-                                'new' => $custom_sub['target']
-                            ];
-                        }
-                        if ($custom_sub['satuan'] !== null && trim($custom_sub['satuan']) !== '' && trim($custom_sub['satuan']) !== trim($orig_sub_satuan)) {
-                            $sub_diff_fields['satuan'] = [
-                                'old' => $orig_sub_satuan ?: '-',
-                                'new' => $custom_sub['satuan']
-                            ];
-                        }
-                        if ($custom_sub['lokasi_pelaksanaan'] !== null && trim($custom_sub['lokasi_pelaksanaan']) !== '' && trim($custom_sub['lokasi_pelaksanaan']) !== trim($orig_sub_lok)) {
-                            $sub_diff_fields['lokasi'] = [
-                                'old' => $orig_sub_lok ?: '-',
-                                'new' => $custom_sub['lokasi_pelaksanaan']
-                            ];
-                        }
-                        if ($custom_sub['sumber_dana'] !== null && trim($custom_sub['sumber_dana']) !== '' && trim($custom_sub['sumber_dana']) !== trim($orig_sub_sd)) {
-                            $sub_diff_fields['sumberDana'] = [
-                                'old' => $orig_sub_sd ?: '-',
-                                'new' => $custom_sub['sumber_dana']
-                            ];
-                        }
-                        if ($custom_sub['prioritas_provinsi'] !== null && trim($custom_sub['prioritas_provinsi']) !== '' && trim($custom_sub['prioritas_provinsi']) !== trim($orig_sub_pp)) {
-                            $sub_diff_fields['prioritasDaerah'] = [
-                                'old' => $orig_sub_pp ?: '-',
-                                'new' => $custom_sub['prioritas_provinsi']
-                            ];
-                        }
-                        if ($custom_sub['prioritas_kabkota'] !== null && trim($custom_sub['prioritas_kabkota']) !== '' && trim($custom_sub['prioritas_kabkota']) !== trim($orig_sub_pk)) {
-                            if (!isset($sub_diff_fields['prioritasDaerah'])) {
-                                $sub_diff_fields['prioritasDaerah'] = [
-                                    'old' => $orig_sub_pk ?: '-',
-                                    'new' => $custom_sub['prioritas_kabkota']
+                        $sub_compare_map = [
+                            'indikator' => ['field' => 'indikator', 'orig' => $orig_sub_ind],
+                            'target' => ['field' => 'target', 'orig' => $orig_sub_target],
+                            'satuan' => ['field' => 'satuan', 'orig' => $orig_sub_satuan],
+                            'lokasi_pelaksanaan' => ['field' => 'lokasi', 'orig' => $orig_sub_lok],
+                            'sumber_dana' => ['field' => 'sumberDana', 'orig' => $orig_sub_sd],
+                            'prioritas_provinsi' => ['field' => 'prioritasDaerah', 'orig' => $orig_sub_pp],
+                            'prioritas_kabkota' => ['field' => 'prioritasDaerah', 'orig' => $orig_sub_pk],
+                        ];
+                        foreach ($sub_compare_map as $col => $meta) {
+                            if (isset($sub_diff_fields[$meta['field']])) {
+                                continue;
+                            }
+                            $val = $custom_sub[$col] ?? null;
+                            if ($val !== null && trim((string)$val) !== '' && trim((string)$val) !== trim((string)$meta['orig'])) {
+                                $sub_diff_fields[$meta['field']] = [
+                                    'old' => $meta['orig'] ?: '-',
+                                    'new' => $val
                                 ];
                             }
                         }

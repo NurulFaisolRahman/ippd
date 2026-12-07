@@ -6336,8 +6336,109 @@ defined('BASEPATH') OR exit('No direct script access allowed');
         // HALAMAN UTAMA INSTANSI
         // ================================================================
 
+        /**
+         * Pastikan tabel relasi akun_instansi_username tersedia untuk username opsional instansi
+         */
+        private function _ensureAkunInstansiUsernameTable()
+        {
+            if (!$this->db->table_exists('akun_instansi_username')) {
+                $this->db->query("CREATE TABLE IF NOT EXISTS `akun_instansi_username` (
+                    `id` INT(11) NOT NULL AUTO_INCREMENT,
+                    `instansi_id` INT(11) NOT NULL,
+                    `username` VARCHAR(100) NOT NULL,
+                    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    PRIMARY KEY (`id`),
+                    UNIQUE KEY `uq_instansi_id` (`instansi_id`),
+                    UNIQUE KEY `uq_username` (`username`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+            }
+        }
+
+        /**
+         * Validasi duplikat username opsional instansi saat non-kosong (global, case-insensitive)
+         */
+        private function _validateOptionalInstansiUsername($username, $kodeWilayah, $excludeId = 0)
+        {
+            if ($username === '') {
+                return true;
+            }
+
+            $normalized = function_exists('mb_strtolower') ? mb_strtolower($username, 'UTF-8') : strtolower($username);
+
+            $cekAkun = $this->db
+                ->where('LOWER(TRIM(Username)) =', $normalized)
+                ->where('deleted_at IS NULL', null, false)
+                ->count_all_results('akun');
+
+            if ($cekAkun > 0) {
+                echo json_encode(['status' => 'error', 'message' => 'Username "' . $username . '" sudah digunakan! Nama username tidak boleh sama.']);
+                return false;
+            }
+
+            $this->db
+                ->from('akun_instansi_username aiu')
+                ->join('akun_instansi ai', 'ai.id = aiu.instansi_id', 'inner')
+                ->where("TRIM(aiu.username) != ''", null, false)
+                ->where('LOWER(TRIM(aiu.username)) =', $normalized)
+                ->where('ai.deleted_at IS NULL', null, false);
+            if ($excludeId > 0) {
+                $this->db->where('aiu.instansi_id !=', $excludeId);
+            }
+            $cekInstansi = $this->db->count_all_results();
+
+            if ($cekInstansi > 0) {
+                echo json_encode(['status' => 'error', 'message' => 'Username "' . $username . '" sudah digunakan oleh instansi lain! Nama username tidak boleh sama.']);
+                return false;
+            }
+
+            return true;
+        }
+
+        /**
+         * Simpan atau hapus relasi username opsional pada tabel akun_instansi_username
+         * Mengembalikan true jika terjadi perubahan pada tabel join
+         */
+        private function _saveInstansiUsername($instansiId, $username)
+        {
+            $instansiId = (int)$instansiId;
+            if ($instansiId <= 0) {
+                return false;
+            }
+
+            $existing = $this->db
+                ->where('instansi_id', $instansiId)
+                ->get('akun_instansi_username')
+                ->row_array();
+
+            if ($username === '') {
+                if ($existing) {
+                    $this->db->where('instansi_id', $instansiId)->delete('akun_instansi_username');
+                    return $this->db->affected_rows() > 0;
+                }
+                return false;
+            }
+
+            if ($existing) {
+                if ((string)$existing['username'] === $username) {
+                    return false;
+                }
+                $this->db->where('instansi_id', $instansiId)->update('akun_instansi_username', [
+                    'username' => $username
+                ]);
+                return $this->db->affected_rows() > 0;
+            }
+
+            $this->db->insert('akun_instansi_username', [
+                'instansi_id' => $instansiId,
+                'username'    => $username
+            ]);
+            return $this->db->affected_rows() > 0;
+        }
+
         public function Instansi()
         {
+            $this->_ensureAkunInstansiUsernameTable();
             $Header['Halaman'] = 'Kelola Instansi';
 
             $KodeWilayah = $this->_getKodeWilayah();
@@ -6400,13 +6501,16 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 return;
             }
 
-            // AKUN INSTANSI
+            // AKUN INSTANSI (LEFT JOIN akun_instansi_username)
             $Data['Akun'] = $this->db
-                ->where('kodewilayah', $KodeWilayah)
-                ->where('deleted_at IS NULL', null, false)
-                ->order_by('kode_instansi', 'ASC')
-                ->order_by('id', 'ASC')
-                ->get('akun_instansi')
+                ->select('ai.*, aiu.username')
+                ->from('akun_instansi ai')
+                ->join('akun_instansi_username aiu', 'aiu.instansi_id = ai.id', 'left')
+                ->where('ai.kodewilayah', $KodeWilayah)
+                ->where('ai.deleted_at IS NULL', null, false)
+                ->order_by('ai.kode_instansi', 'ASC')
+                ->order_by('ai.id', 'ASC')
+                ->get()
                 ->result_array();
 
             // Fallback map untuk data lama urusan_pd
@@ -6514,10 +6618,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 return;
             }
 
+            $this->_ensureAkunInstansiUsernameTable();
+
             $kodeInstansi = trim((string)$this->input->post('kode_instansi', TRUE));
             $tahunMulai = (int)$this->input->post('tahun_mulai', TRUE);
             $tahunAkhir = (int)$this->input->post('tahun_akhir', TRUE);
             $nama = trim((string)$this->input->post('nama', TRUE));
+            $username = trim((string)$this->input->post('username', TRUE));
             $pwd  = trim((string)$this->input->post('password', TRUE));
 
             // Validasi Kode Instansi
@@ -6555,6 +6662,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             if ($nama === '') { 
                 echo json_encode(['status' => 'error', 'message' => 'Nama instansi wajib diisi!']);
                 return; 
+            }
+            if (!$this->_validateOptionalInstansiUsername($username, $KodeWilayah)) {
+                return;
             }
             if ($pwd === '') {  
                 echo json_encode(['status' => 'error', 'message' => 'Password wajib diisi!']);
@@ -6604,6 +6714,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             $this->db->insert('akun_instansi', $data);
             
             if ($this->db->affected_rows() > 0) {
+                $newInstansiId = $this->db->insert_id();
+                $this->_saveInstansiUsername($newInstansiId, $username);
                 echo json_encode(['status' => 'success', 'message' => 'Data berhasil disimpan!']);
             } else {
                 echo json_encode(['status' => 'error', 'message' => 'Gagal menyimpan data!']);
@@ -6625,6 +6737,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 return;
             }
 
+            $this->_ensureAkunInstansiUsernameTable();
+
             $id = (int)$this->input->post('id', TRUE);
             if ($id <= 0) { 
                 echo json_encode(['status' => 'error', 'message' => 'ID tidak valid!']);
@@ -6635,6 +6749,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             $tahunMulai = (int)$this->input->post('tahun_mulai', TRUE);
             $tahunAkhir = (int)$this->input->post('tahun_akhir', TRUE);
             $nama = trim((string)$this->input->post('nama', TRUE));
+            $username = trim((string)$this->input->post('username', TRUE));
 
             // Validasi Kode Instansi
             if ($kodeInstansi === '') { 
@@ -6672,6 +6787,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             if ($nama === '') { 
                 echo json_encode(['status' => 'error', 'message' => 'Nama instansi wajib diisi!']);
                 return; 
+            }
+            if (!$this->_validateOptionalInstansiUsername($username, $KodeWilayah, $id)) {
+                return;
             }
 
             $exist = $this->db->where('id', $id)
@@ -6729,8 +6847,10 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             $this->db->where('id', $id);
             $this->db->where('kodewilayah', $KodeWilayah);
             $this->db->update('akun_instansi', $data);
+            $mainChanged = $this->db->affected_rows() > 0;
+            $usernameChanged = $this->_saveInstansiUsername($id, $username);
 
-            if ($this->db->affected_rows() > 0) {
+            if ($mainChanged || $usernameChanged) {
                 echo json_encode(['status' => 'success', 'message' => 'Data berhasil diupdate!']);
             } else {
                 echo json_encode(['status' => 'success', 'message' => 'Tidak ada perubahan data!']);
@@ -6776,6 +6896,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             ]);
 
             if ($this->db->affected_rows() > 0) {
+                if ($this->db->table_exists('akun_instansi_username')) {
+                    $this->db->where('instansi_id', $id)->delete('akun_instansi_username');
+                }
                 echo json_encode(['status' => 'success', 'message' => 'Data berhasil dihapus!']);
             } else {
                 echo json_encode(['status' => 'error', 'message' => 'Gagal menghapus data!']);
@@ -6800,11 +6923,15 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 return;
             }
 
+            $this->_ensureAkunInstansiUsernameTable();
             $data = $this->db
-                ->where('id', $id)
-                ->where('kodewilayah', $KodeWilayah)
-                ->where('deleted_at IS NULL', null, false)
-                ->get('akun_instansi')
+                ->select('ai.*, aiu.username')
+                ->from('akun_instansi ai')
+                ->join('akun_instansi_username aiu', 'aiu.instansi_id = ai.id', 'left')
+                ->where('ai.id', $id)
+                ->where('ai.kodewilayah', $KodeWilayah)
+                ->where('ai.deleted_at IS NULL', null, false)
+                ->get()
                 ->row_array();
 
             if ($data) {

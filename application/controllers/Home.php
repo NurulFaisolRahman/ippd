@@ -184,22 +184,39 @@ class Home extends CI_Controller {
 			}
 		}
 
-		// 2. Cek di tabel 'akun_instansi' (Level 4)
-		// Bisa berdasarkan 'nama' (nama instansi) atau 'kode_instansi'
-		$userInstansi = $this->db
-			->group_start()
-				->where('nama', $username)
-				->or_where('kode_instansi', $username)
-			->group_end()
-			->where('deleted_at IS NULL', null, false)
-			->get('akun_instansi');
+		// 2. Cek di tabel 'akun_instansi' (Level 4) JOIN 'akun_instansi_username'
+		// Bisa berdasarkan 'username' (opsional), 'nama' (nama instansi), atau 'kode_instansi'
+		$hasUsernameTable = $this->db->table_exists('akun_instansi_username');
+		$this->db
+			->select($hasUsernameTable ? 'ai.*, aiu.username' : 'ai.*')
+			->from('akun_instansi ai');
+		if ($hasUsernameTable) {
+			$this->db->join('akun_instansi_username aiu', 'aiu.instansi_id = ai.id', 'left');
+		}
+		$this->db->group_start()
+			->where('ai.nama', $username)
+			->or_where('ai.kode_instansi', $username);
+		if ($hasUsernameTable) {
+			$this->db->or_where('aiu.username', $username);
+		}
+		$userInstansi = $this->db->group_end()
+			->where('ai.deleted_at IS NULL', null, false)
+			->get();
 
 		if ($userInstansi->num_rows() > 0) {
 			$matchedInstansi = null;
+			$rows = $userInstansi->result_array();
+
+			// Prioritaskan kecocokan kolom 'username' terlebih dahulu sebelum 'nama' / 'kode_instansi'
+			usort($rows, function($a, $b) use ($username) {
+				$aExact = (isset($a['username']) && $a['username'] !== null && strcasecmp(trim((string)$a['username']), $username) === 0) ? 0 : 1;
+				$bExact = (isset($b['username']) && $b['username'] !== null && strcasecmp(trim((string)$b['username']), $username) === 0) ? 0 : 1;
+				return $aExact <=> $bExact;
+			});
 			
 			// Karena nama instansi (misal 'Dinas Pendidikan') bisa sama di berbagai daerah/kodewilayah yang berbeda,
 			// kita periksa kecocokan password untuk menemukan instansi di daerah yang tepat
-			foreach ($userInstansi->result_array() as $instansiRow) {
+			foreach ($rows as $instansiRow) {
 				$pass_db = $instansiRow['password'] ?? $instansiRow['Password'] ?? '';
 				$match = false;
 				if (!empty($pass_db)) {
