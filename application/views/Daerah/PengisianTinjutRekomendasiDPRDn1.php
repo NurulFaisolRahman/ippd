@@ -553,6 +553,136 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
   font-weight: 700;
   letter-spacing: 0.01em;
 }
+.target-instansi-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.target-instansi-box {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+}
+.target-instansi-box.is-error {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+}
+.target-instansi-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+.target-instansi-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: pointer;
+}
+.target-instansi-all input[type="checkbox"],
+.target-instansi-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.target-instansi-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.target-count-badge {
+  display: inline-flex;
+  align-items: center;
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.target-reset-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.target-reset-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.target-instansi-search-wrap {
+  position: relative;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+}
+.target-instansi-search-wrap i {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  font-size: 12px;
+}
+.target-instansi-search {
+  width: 100%;
+  border: none;
+  outline: none;
+  padding: 8px 12px 8px 32px;
+  font-size: 13px;
+  color: #1e293b;
+  background: transparent;
+}
+.target-instansi-list {
+  max-height: 210px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.target-instansi-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  margin: 0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.target-instansi-item:hover {
+  background: #f1f5f9;
+}
+.target-instansi-item.is-checked {
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+.target-instansi-empty {
+  padding: 14px;
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
+}
 .field-readonly-hint {
   display: flex;
   align-items: center;
@@ -639,14 +769,7 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
     $provKodeCurrent = !empty($KodeWilayah) ? substr($KodeWilayah, 0, 2) : '';
     $ListKabKotaTop = [];
     if (!empty($provKodeCurrent)) {
-        $ListKabKotaTop = $this->db
-            ->select('Kode, Nama')
-            ->from('kodewilayah')
-            ->where('Kode LIKE', $provKodeCurrent . '.%')
-            ->where('LENGTH(REPLACE(Kode, ".", "")) = 4', null, false)
-            ->order_by('Nama', 'ASC')
-            ->get()
-            ->result_array();
+        $ListKabKotaTop = fc_get_kabkota($this->db, $provKodeCurrent);
     }
   ?>
     <div class="filter-card" style="margin-bottom: 20px;">
@@ -792,15 +915,35 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
 
       <!-- Tag Instansi (Hanya ditampilkan untuk input/edit Daerah) -->
       <div class="form-field" id="groupTargetInstansi" style="display: none;">
-        <label for="inputTargetInstansi">Target Perangkat Daerah / Instansi yang Ditag <span class="req">*</span></label>
-        <select id="inputTargetInstansi" class="t-select" style="width: 100%; min-width: 100%;">
-          <option value="0">-- Semua Perangkat Daerah (Umum) --</option>
-          <?php foreach ($ListInstansi as $inst): ?>
-            <option value="<?= $inst['id'] ?>"><?= htmlspecialchars($inst['nama']) ?></option>
-          <?php endforeach; ?>
-        </select>
+        <label>Target Perangkat Daerah / Instansi yang Ditag <span class="req">*</span></label>
+        <div class="target-instansi-box" id="targetInstansiBox">
+          <div class="target-instansi-toolbar">
+            <label class="target-instansi-all">
+              <input type="checkbox" id="chkTargetAll" value="0">
+              <span>Semua Perangkat Daerah (Umum)</span>
+            </label>
+            <div class="target-instansi-meta">
+              <span class="target-count-badge" id="targetInstansiCount">Semua Perangkat Daerah</span>
+              <button type="button" class="target-reset-btn" id="btnResetTargetInstansi">Reset</button>
+            </div>
+          </div>
+          <div class="target-instansi-search-wrap">
+            <i class="fa fa-search"></i>
+            <input type="text" id="searchTargetInstansi" class="target-instansi-search" placeholder="Cari nama perangkat daerah...">
+          </div>
+          <div class="target-instansi-list" id="targetInstansiList">
+            <?php foreach ($ListInstansi as $inst): ?>
+              <label class="target-instansi-item" data-name="<?= htmlspecialchars(strtolower($inst['nama']), ENT_QUOTES, 'UTF-8') ?>">
+                <input type="checkbox" class="chk-target-instansi" value="<?= (int)$inst['id'] ?>" data-nama="<?= htmlspecialchars($inst['nama'], ENT_QUOTES, 'UTF-8') ?>">
+                <span><?= htmlspecialchars($inst['nama']) ?></span>
+              </label>
+            <?php endforeach; ?>
+            <div class="target-instansi-empty" id="targetInstansiEmpty" style="display: none;">Perangkat daerah tidak ditemukan.</div>
+          </div>
+        </div>
+        <div class="field-error-msg" id="errTargetInstansi">Pilih minimal satu Perangkat Daerah atau centang Semua Perangkat Daerah.</div>
         <div style="font-size: 12px; color: #64748b; margin-top: 5px;">
-          Rekomendasi ini akan otomatis muncul pada menu Pengisian Tinjut Rekomendasi DPRD untuk perangkat daerah yang dipilih.
+          Anda dapat mencentang lebih dari satu Perangkat Daerah. Rekomendasi ini akan otomatis muncul pada menu Pengisian Tinjut Rekomendasi DPRD untuk perangkat daerah yang dipilih.
         </div>
       </div>
 
@@ -888,8 +1031,14 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
   var formId = document.getElementById("formId");
   var formRekomId = document.getElementById("formRekomId");
   var formActionType = document.getElementById("formActionType");
-  var inputTargetInstansi = document.getElementById("inputTargetInstansi");
   var groupTargetInstansi = document.getElementById("groupTargetInstansi");
+  var targetInstansiBox = document.getElementById("targetInstansiBox");
+  var chkTargetAll = document.getElementById("chkTargetAll");
+  var targetInstansiCount = document.getElementById("targetInstansiCount");
+  var btnResetTargetInstansi = document.getElementById("btnResetTargetInstansi");
+  var searchTargetInstansi = document.getElementById("searchTargetInstansi");
+  var targetInstansiList = document.getElementById("targetInstansiList");
+  var targetInstansiEmpty = document.getElementById("targetInstansiEmpty");
   var inputRekom = document.getElementById("inputRekom");
   var inputTindak = document.getElementById("inputTindak");
   var inputTujuan = document.getElementById("inputTujuan");
@@ -923,6 +1072,71 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
     }, 3000);
   }
 
+  function getTargetCheckboxes(){
+    return Array.prototype.slice.call(document.querySelectorAll(".chk-target-instansi"));
+  }
+
+  function updateTargetInstansiUI(){
+    var checkboxes = getTargetCheckboxes();
+    var checkedCount = 0;
+    checkboxes.forEach(function(cb){
+      var row = cb.closest(".target-instansi-item");
+      if (cb.checked) {
+        checkedCount++;
+        if (row) row.classList.add("is-checked");
+      } else {
+        if (row) row.classList.remove("is-checked");
+      }
+    });
+    if (targetInstansiCount) {
+      if (chkTargetAll && chkTargetAll.checked) {
+        targetInstansiCount.textContent = "Semua Perangkat Daerah";
+      } else if (checkedCount > 0) {
+        targetInstansiCount.textContent = checkedCount + " Perangkat Daerah dipilih";
+      } else {
+        targetInstansiCount.textContent = "Belum dipilih";
+      }
+    }
+  }
+
+  function setTargetInstansiValues(ids){
+    if (searchTargetInstansi) {
+      searchTargetInstansi.value = "";
+    }
+    document.querySelectorAll(".target-instansi-item").forEach(function(row){
+      row.style.display = "flex";
+    });
+    if (targetInstansiEmpty) {
+      targetInstansiEmpty.style.display = "none";
+    }
+
+    var normalized = Array.isArray(ids)
+      ? ids.map(function(v){ return Number(v); }).filter(function(n){ return !isNaN(n) && n > 0; })
+      : [];
+
+    var checkboxes = getTargetCheckboxes();
+    if (normalized.length === 0) {
+      if (chkTargetAll) chkTargetAll.checked = true;
+      checkboxes.forEach(function(cb){ cb.checked = false; });
+    } else {
+      if (chkTargetAll) chkTargetAll.checked = false;
+      checkboxes.forEach(function(cb){
+        cb.checked = normalized.indexOf(Number(cb.value)) !== -1;
+      });
+    }
+    updateTargetInstansiUI();
+  }
+
+  function getSelectedTargetInstansiIds(){
+    if (chkTargetAll && chkTargetAll.checked) {
+      return [0];
+    }
+    return getTargetCheckboxes()
+      .filter(function(cb){ return cb.checked; })
+      .map(function(cb){ return Number(cb.value); })
+      .filter(function(n){ return !isNaN(n) && n > 0; });
+  }
+
   function renderTable(){
     tbody.innerHTML = "";
     var total = itemsData.length;
@@ -946,7 +1160,16 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
         deleteBtn = '<button type="button" class="btn-icon delete" data-rekom-id="' + item.rekomendasi_id + '" data-id="' + item.id + '" data-master="1" title="Hapus Rekomendasi Daerah"><i class="fa fa-trash-o"></i></button>';
       }
 
-      var tagBadge = '<div style="margin-top:6px;"><span class="badge-tag-instansi"><i class="fa fa-tag"></i> Target: ' + escapeHtml(item.target_instansi_nama || 'Semua Perangkat Daerah') + '</span></div>';
+      var targetNames = Array.isArray(item.target_instansi_names) && item.target_instansi_names.length
+        ? item.target_instansi_names
+        : [item.target_instansi_nama || "Semua Perangkat Daerah"];
+      var targetPrefix = targetNames.length > 1
+        ? '<span style="font-size:11px; color:#475569; font-weight:700; display:inline-flex; align-items:center;">Target (' + targetNames.length + '):</span>'
+        : '';
+      var tagBadge = '<div class="target-instansi-badges">' + targetPrefix + targetNames.map(function(nama){
+        var label = targetNames.length === 1 ? ('Target: ' + nama) : nama;
+        return '<span class="badge-tag-instansi"><i class="fa fa-tag"></i> ' + escapeHtml(label) + '</span>';
+      }).join('') + '</div>';
 
       var editTitle = IS_DAERAH ? "Ubah Rekomendasi / Tag Instansi (Daerah)" : "Isi / Perbarui Tindak Lanjut (Instansi)";
 
@@ -975,6 +1198,7 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
 
   function clearValidation(){
     [inputRekom, inputTindak, inputTujuan].forEach(function(el){ if (el) el.classList.remove("is-invalid"); });
+    if (targetInstansiBox) targetInstansiBox.classList.remove("is-error");
     document.querySelectorAll(".field-error-msg").forEach(function(el){ el.classList.remove("visible"); });
   }
 
@@ -985,7 +1209,7 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
     inputRekom.value = "";
     inputTindak.value = "";
     inputTujuan.value = "";
-    if (inputTargetInstansi) inputTargetInstansi.value = "0";
+    setTargetInstansiValues([0]);
     clearValidation();
   }
 
@@ -994,7 +1218,7 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
     resetForm();
     formActionType.value = "daerah_master";
     modalTitle.textContent = "Tambah Rekomendasi DPRD (Tingkat Daerah)";
-    modalSubtitle.textContent = "Tambahkan catatan/rekomendasi DPRD dan pilih perangkat daerah yang ditag.";
+    modalSubtitle.textContent = "Tambahkan catatan/rekomendasi DPRD dan centang satu atau lebih perangkat daerah yang ditag.";
     
     inputRekom.readOnly = false;
     reqRekom.style.display = "inline";
@@ -1011,7 +1235,9 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
   // Open modal for Instansi filling Tindak Lanjut or Daerah editing master
   function openEditModal(rekomId, id, isMaster){
     var item = itemsData.find(function(d){ 
-      return (rekomId && Number(d.rekomendasi_id) === Number(rekomId)) || (id && Number(d.id) === Number(id)); 
+      if (Number(rekomId) > 0 && Number(d.rekomendasi_id) === Number(rekomId)) return true;
+      if (Number(id) > 0 && Number(d.id) === Number(id)) return true;
+      return false;
     });
     if (!item) return;
 
@@ -1033,7 +1259,10 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
       groupFieldTinjut.style.display = "none";
       if (groupTargetInstansi) {
         groupTargetInstansi.style.display = "block";
-        inputTargetInstansi.value = String(item.target_instansi_id || 0);
+        var editTargets = Array.isArray(item.target_instansi_ids) && item.target_instansi_ids.length
+          ? item.target_instansi_ids
+          : [Number(item.target_instansi_id || 0)];
+        setTargetInstansiValues(editTargets);
       }
     } else {
       // Instansi filling Tindak Lanjut & Tujuan
@@ -1077,6 +1306,13 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
         document.getElementById("errRekom").classList.add("visible");
         valid = false;
       }
+      var selectedTargets = getSelectedTargetInstansiIds();
+      if (selectedTargets.length === 0) {
+        if (targetInstansiBox) targetInstansiBox.classList.add("is-error");
+        var errTarget = document.getElementById("errTargetInstansi");
+        if (errTarget) errTarget.classList.add("visible");
+        valid = false;
+      }
     } else {
       if (!inputTindak.value.trim()){
         inputTindak.classList.add("is-invalid");
@@ -1099,10 +1335,12 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
     btn.disabled = true;
     btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Menyimpan...';
 
+    var selectedTargets = getSelectedTargetInstansiIds();
     var payload = {
       id: formId.value,
       rekomendasi_id: formRekomId.value,
-      target_instansi_id: inputTargetInstansi ? inputTargetInstansi.value : 0,
+      target_instansi_id: (selectedTargets.length === 1) ? selectedTargets[0] : 0,
+      target_instansi_ids: selectedTargets.join(","),
       action_type: formActionType.value,
       tahun: selectTahun.value,
       instansi_id: selectInstansi.value,
@@ -1206,11 +1444,55 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
     btnTambahRekom.addEventListener("click", openAddMasterModal);
   }
 
+  if (chkTargetAll) {
+    chkTargetAll.addEventListener("change", function(){
+      if (chkTargetAll.checked) {
+        getTargetCheckboxes().forEach(function(cb){ cb.checked = false; });
+      }
+      updateTargetInstansiUI();
+      clearValidation();
+    });
+  }
+
+  if (targetInstansiList) {
+    targetInstansiList.addEventListener("change", function(e){
+      if (!e.target || !e.target.classList.contains("chk-target-instansi")) return;
+      if (e.target.checked && chkTargetAll) {
+        chkTargetAll.checked = false;
+      }
+      updateTargetInstansiUI();
+      clearValidation();
+    });
+  }
+
+  if (btnResetTargetInstansi) {
+    btnResetTargetInstansi.addEventListener("click", function(){
+      setTargetInstansiValues([0]);
+      clearValidation();
+    });
+  }
+
+  if (searchTargetInstansi) {
+    searchTargetInstansi.addEventListener("input", function(){
+      var q = searchTargetInstansi.value.trim().toLowerCase();
+      var visible = 0;
+      document.querySelectorAll(".target-instansi-item").forEach(function(row){
+        var name = row.getAttribute("data-name") || "";
+        var match = (!q || name.indexOf(q) !== -1);
+        row.style.display = match ? "flex" : "none";
+        if (match) visible++;
+      });
+      if (targetInstansiEmpty) {
+        targetInstansiEmpty.style.display = (visible === 0) ? "block" : "none";
+      }
+    });
+  }
+
   document.getElementById("btnModalClose").addEventListener("click", closeModal);
   document.getElementById("btnResetForm").addEventListener("click", function(){
     if (formActionType.value === "daerah_master") {
       inputRekom.value = "";
-      if (inputTargetInstansi) inputTargetInstansi.value = "0";
+      setTargetInstansiValues([0]);
       inputRekom.focus();
     } else {
       inputTindak.value = "";

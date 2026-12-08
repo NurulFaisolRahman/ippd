@@ -19536,11 +19536,7 @@ public function updateStatusPerjanjianKinerja() {
         }
         
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db
-            ->where("Kode LIKE '__'")
-            ->order_by('Nama')
-            ->get('kodewilayah')
-            ->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         
         $is_logged_in = $this->is_logged_in();
         $Data['IsLoggedIn'] = $is_logged_in;
@@ -22358,11 +22354,7 @@ public function updateStatusPerjanjianKinerja() {
         }
         
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db
-            ->where("Kode LIKE '__'")
-            ->order_by('Nama')
-            ->get('kodewilayah')
-            ->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         
         $is_logged_in = $this->is_logged_in();
         $Data['IsLoggedIn'] = $is_logged_in;
@@ -22983,11 +22975,7 @@ public function updateStatusPerjanjianKinerja() {
         }
         
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db
-            ->where("Kode LIKE '__'")
-            ->order_by('Nama')
-            ->get('kodewilayah')
-            ->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         
         $is_logged_in = $this->is_logged_in();
         $Data['IsLoggedIn'] = $is_logged_in;
@@ -24601,11 +24589,7 @@ public function updateStatusPerjanjianKinerja() {
         if ($bulanIdx > 11) $bulanIdx = 11;
 
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db
-            ->where("Kode LIKE '__'")
-            ->order_by('Nama')
-            ->get('kodewilayah')
-            ->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         
         $is_logged_in = $this->is_logged_in();
         $Data['IsLoggedIn'] = $is_logged_in;
@@ -25331,11 +25315,7 @@ public function updateStatusPerjanjianKinerja() {
         if ($bulan_sampai > 11) $bulan_sampai = 11;
 
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db
-            ->where("Kode LIKE '__'")
-            ->order_by('Nama')
-            ->get('kodewilayah')
-            ->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
         
         $is_logged_in = $this->is_logged_in();
         $Data['IsLoggedIn'] = $is_logged_in;
@@ -25890,11 +25870,7 @@ public function updateStatusPerjanjianKinerja() {
         $Data['ActiveInstansiId'] = $activeInstansi;
 
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db
-            ->where("Kode LIKE '__'")
-            ->order_by('Nama')
-            ->get('kodewilayah')
-            ->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
 
         $this->db->where('deleted_at IS NULL');
         if ($tahun) $this->db->where('tahun', (int)$tahun);
@@ -26094,11 +26070,7 @@ public function updateStatusPerjanjianKinerja() {
         $Data['FilterUrusan'] = $filter_urusan;
 
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db
-            ->where("Kode LIKE '__'")
-            ->order_by('Nama')
-            ->get('kodewilayah')
-            ->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
 
         // Ambil daftar Urusan yang tersedia
         $listUrusan = ['Semua Urusan'];
@@ -26700,6 +26672,9 @@ public function updateStatusPerjanjianKinerja() {
             if (!$this->db->field_exists('instansi_id', 'lkpj_rekomendasi_dprd_master')) {
                 $this->db->query("ALTER TABLE `lkpj_rekomendasi_dprd_master` ADD COLUMN `instansi_id` INT(11) DEFAULT 0 AFTER `kodewilayah`, ADD INDEX (`instansi_id`)");
             }
+            if (!$this->db->field_exists('target_instansi_ids', 'lkpj_rekomendasi_dprd_master')) {
+                $this->db->query("ALTER TABLE `lkpj_rekomendasi_dprd_master` ADD COLUMN `target_instansi_ids` TEXT NULL AFTER `instansi_id`");
+            }
         }
 
         if (!$this->db->table_exists('lkpj_tinjut_rekomendasi_dprd')) {
@@ -26762,11 +26737,34 @@ public function updateStatusPerjanjianKinerja() {
             }
         }
 
-        // Synchronize instansi_id in tinjut with master when master has specific instansi_id
+        // Synchronize instansi_id in tinjut with master only when master targets a single specific instansi_id
         $this->db->query("UPDATE `lkpj_tinjut_rekomendasi_dprd` t 
             INNER JOIN `lkpj_rekomendasi_dprd_master` m ON t.rekomendasi_id = m.id 
             SET t.instansi_id = m.instansi_id 
-            WHERE t.instansi_id != m.instansi_id AND m.instansi_id > 0 AND m.deleted_at IS NULL");
+            WHERE t.instansi_id != m.instansi_id AND m.instansi_id > 0 AND m.deleted_at IS NULL
+              AND (m.target_instansi_ids IS NULL OR m.target_instansi_ids = '' OR LOCATE(',', m.target_instansi_ids) = 0)");
+    }
+
+    private function _parse_dprd_target_ids($row) {
+        $raw = isset($row['target_instansi_ids']) ? trim((string)$row['target_instansi_ids']) : '';
+        $ids = [];
+        if ($raw !== '') {
+            foreach (explode(',', $raw) as $part) {
+                $val = (int)trim($part);
+                if ($val > 0) {
+                    $ids[] = $val;
+                }
+            }
+            $ids = array_values(array_unique($ids));
+            if (!empty($ids)) {
+                return $ids;
+            }
+            if ($raw === '0') {
+                return [0];
+            }
+        }
+        $single = !empty($row['instansi_id']) ? (int)$row['instansi_id'] : 0;
+        return $single > 0 ? [$single] : [0];
     }
 
     private function _get_tinjut_rekomendasi_dprd_items($tahun, $instansi_id, $KodeWilayah = null, $is_role_4 = false) {
@@ -26788,16 +26786,6 @@ public function updateStatusPerjanjianKinerja() {
         if (!empty($KodeWilayah)) {
             $this->db->where('kodewilayah', $KodeWilayah);
         }
-
-        // If filtering for a specific instansi
-        if ($instansi_id > 0) {
-            $this->db->group_start()
-                ->where('instansi_id', (int)$instansi_id)
-                ->or_where('instansi_id', 0)
-                ->or_where('instansi_id IS NULL')
-                ->group_end();
-        }
-
         $masters = $this->db->order_by('id', 'ASC')->get('lkpj_rekomendasi_dprd_master')->result_array();
 
         $this->db->where('deleted_at IS NULL');
@@ -26808,14 +26796,14 @@ public function updateStatusPerjanjianKinerja() {
         if ($instansi_id > 0) $this->db->where('instansi_id', (int)$instansi_id);
         $tinjuts = $this->db->get('lkpj_tinjut_rekomendasi_dprd')->result_array();
 
-        $tinjut_by_rekom = [];
-        $tinjut_by_text = [];
+        $tinjuts_by_rekom = [];
+        $tinjuts_by_text = [];
         foreach ($tinjuts as $t) {
             if (!empty($t['rekomendasi_id'])) {
-                $tinjut_by_rekom[$t['rekomendasi_id']] = $t;
+                $tinjuts_by_rekom[(int)$t['rekomendasi_id']][] = $t;
             }
             if (!empty($t['rekomendasi'])) {
-                $tinjut_by_text[trim($t['rekomendasi'])] = $t;
+                $tinjuts_by_text[trim($t['rekomendasi'])][] = $t;
             }
         }
 
@@ -26823,31 +26811,90 @@ public function updateStatusPerjanjianKinerja() {
         $usedTinjutIds = [];
 
         foreach ($masters as $m) {
-            $matched = null;
-            if (!empty($m['id']) && isset($tinjut_by_rekom[$m['id']])) {
-                $matched = $tinjut_by_rekom[$m['id']];
-            } elseif (!empty($m['rekomendasi']) && isset($tinjut_by_text[trim($m['rekomendasi'])])) {
-                $matched = $tinjut_by_text[trim($m['rekomendasi'])];
+            $targetIds = $this->_parse_dprd_target_ids($m);
+            $isAllTarget = (empty($targetIds) || (count($targetIds) === 1 && $targetIds[0] === 0));
+
+            if ($instansi_id > 0 && !$isAllTarget && !in_array((int)$instansi_id, $targetIds, true)) {
+                continue;
             }
 
-            if ($matched) {
-                $usedTinjutIds[] = $matched['id'];
+            $matchedRows = [];
+            if (!empty($m['id']) && isset($tinjuts_by_rekom[(int)$m['id']])) {
+                $matchedRows = $tinjuts_by_rekom[(int)$m['id']];
+            } elseif (!empty($m['rekomendasi']) && isset($tinjuts_by_text[trim($m['rekomendasi'])])) {
+                $matchedRows = $tinjuts_by_text[trim($m['rekomendasi'])];
             }
 
-            $tagId = !empty($m['instansi_id']) ? (int)$m['instansi_id'] : 0;
-            $tagNama = ($tagId > 0 && isset($instMap[$tagId])) ? $instMap[$tagId] : 'Semua Perangkat Daerah';
+            foreach ($matchedRows as $mr) {
+                $usedTinjutIds[] = $mr['id'];
+            }
+
+            if ($isAllTarget) {
+                $targetNames = ['Semua Perangkat Daerah'];
+            } else {
+                $targetNames = [];
+                foreach ($targetIds as $tid) {
+                    $targetNames[] = isset($instMap[$tid]) ? $instMap[$tid] : ('Instansi #' . $tid);
+                }
+            }
+
+            $tagId = (!$isAllTarget && count($targetIds) === 1) ? (int)$targetIds[0] : 0;
+            $tagNama = implode(', ', $targetNames);
+
+            $rowId = 0;
+            $tlText = '';
+            $tmText = '';
+
+            if ($instansi_id > 0) {
+                $matched = !empty($matchedRows) ? $matchedRows[0] : null;
+                $rowId = $matched ? (int)$matched['id'] : 0;
+                $tlText = $matched ? ($matched['tindak_lanjut'] ?: '') : '';
+                $tmText = $matched ? ($matched['tujuan_masalah'] ?: '') : '';
+            } else {
+                $filledRows = [];
+                foreach ($matchedRows as $mr) {
+                    if (trim((string)$mr['tindak_lanjut']) !== '' || trim((string)$mr['tujuan_masalah']) !== '') {
+                        $filledRows[] = $mr;
+                    }
+                }
+                if (count($filledRows) === 0) {
+                    $rowId = !empty($matchedRows) ? (int)$matchedRows[0]['id'] : 0;
+                } elseif (count($filledRows) === 1 && !$isAllTarget && count($targetIds) === 1) {
+                    $rowId = (int)$filledRows[0]['id'];
+                    $tlText = $filledRows[0]['tindak_lanjut'] ?: '';
+                    $tmText = $filledRows[0]['tujuan_masalah'] ?: '';
+                } else {
+                    $rowId = (int)$filledRows[0]['id'];
+                    $tlParts = [];
+                    $tmParts = [];
+                    foreach ($filledRows as $fr) {
+                        $frInstId = (int)$fr['instansi_id'];
+                        $frInstName = isset($instMap[$frInstId]) ? $instMap[$frInstId] : ('Instansi #' . $frInstId);
+                        if (trim((string)$fr['tindak_lanjut']) !== '') {
+                            $tlParts[] = '[' . $frInstName . "]\n" . trim((string)$fr['tindak_lanjut']);
+                        }
+                        if (trim((string)$fr['tujuan_masalah']) !== '') {
+                            $tmParts[] = '[' . $frInstName . "]\n" . trim((string)$fr['tujuan_masalah']);
+                        }
+                    }
+                    $tlText = implode("\n\n", $tlParts);
+                    $tmText = implode("\n\n", $tmParts);
+                }
+            }
 
             $items[] = [
-                'id' => $matched ? (int)$matched['id'] : 0,
+                'id' => $rowId,
                 'rekomendasi_id' => (int)$m['id'],
                 'target_instansi_id' => $tagId,
+                'target_instansi_ids' => $targetIds,
+                'target_instansi_names' => $targetNames,
                 'target_instansi_nama' => $tagNama,
                 'kodewilayah' => $m['kodewilayah'],
                 'instansi_id' => (int)$instansi_id,
                 'tahun' => (int)$m['tahun'],
                 'rekomendasi' => $m['rekomendasi'],
-                'tindak_lanjut' => $matched ? ($matched['tindak_lanjut'] ?: '') : '',
-                'tujuan_masalah' => $matched ? ($matched['tujuan_masalah'] ?: '') : '',
+                'tindak_lanjut' => $tlText,
+                'tujuan_masalah' => $tmText,
                 'is_master' => 1
             ];
         }
@@ -26858,7 +26905,8 @@ public function updateStatusPerjanjianKinerja() {
                 if (!empty($t['rekomendasi_id'])) {
                     $mRow = $this->db->where('id', (int)$t['rekomendasi_id'])->where('deleted_at IS NULL')->get('lkpj_rekomendasi_dprd_master')->row_array();
                     if ($mRow) {
-                        if ($instansi_id > 0 && !empty($mRow['instansi_id']) && (int)$mRow['instansi_id'] !== (int)$instansi_id) {
+                        $mTargets = $this->_parse_dprd_target_ids($mRow);
+                        if ($instansi_id > 0 && !in_array(0, $mTargets, true) && !in_array((int)$instansi_id, $mTargets, true)) {
                             continue;
                         }
                     }
@@ -26873,6 +26921,8 @@ public function updateStatusPerjanjianKinerja() {
                     'id' => (int)$t['id'],
                     'rekomendasi_id' => !empty($t['rekomendasi_id']) ? (int)$t['rekomendasi_id'] : 0,
                     'target_instansi_id' => $tagId,
+                    'target_instansi_ids' => [$tagId],
+                    'target_instansi_names' => [$tagNama],
                     'target_instansi_nama' => $tagNama,
                     'kodewilayah' => $t['kodewilayah'],
                     'instansi_id' => (int)$t['instansi_id'],
@@ -26930,11 +26980,7 @@ public function updateStatusPerjanjianKinerja() {
         $Data['ActiveInstansiId'] = $activeInstansi;
 
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db
-            ->where("Kode LIKE '__'")
-            ->order_by('Nama')
-            ->get('kodewilayah')
-            ->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
 
         if (!$is_logged_in && empty($KodeWilayah)) {
             $items = [];
@@ -27007,6 +27053,59 @@ public function updateStatusPerjanjianKinerja() {
         ]);
     }
 
+    private function _normalize_dprd_target_instansi($rawTargets, $fallbackSingleId = 0) {
+        $targetIds = [];
+        if (is_array($rawTargets)) {
+            foreach ($rawTargets as $v) {
+                $iv = (int)$v;
+                if ($iv > 0) $targetIds[] = $iv;
+            }
+        } elseif ($rawTargets !== null && $rawTargets !== '') {
+            foreach (explode(',', (string)$rawTargets) as $v) {
+                $iv = (int)trim($v);
+                if ($iv > 0) $targetIds[] = $iv;
+            }
+        }
+        $targetIds = array_values(array_unique($targetIds));
+
+        if (empty($targetIds) && (int)$fallbackSingleId > 0 && ($rawTargets === null || $rawTargets === '')) {
+            $targetIds = [(int)$fallbackSingleId];
+        }
+        if (empty($targetIds)) {
+            $targetIds = [0];
+        }
+
+        $isAll = (count($targetIds) === 1 && $targetIds[0] === 0);
+        return [
+            'ids' => $targetIds,
+            'is_all' => $isAll,
+            'db_instansi_id' => (!$isAll && count($targetIds) === 1) ? $targetIds[0] : 0,
+            'db_target_ids' => $isAll ? '0' : implode(',', $targetIds),
+        ];
+    }
+
+    private function _sync_tinjut_after_master_save($rekomendasi_id, $rekomendasi, $tahun, $kode_wilayah, $targetIds, $isAllTarget) {
+        $now = date('Y-m-d H:i:s');
+        $this->db->where('rekomendasi_id', (int)$rekomendasi_id)
+            ->where('deleted_at IS NULL')
+            ->update('lkpj_tinjut_rekomendasi_dprd', [
+                'rekomendasi' => $rekomendasi,
+                'tahun' => (int)$tahun,
+                'kodewilayah' => $kode_wilayah,
+                'updated_at' => $now
+            ]);
+
+        if (!$isAllTarget && !empty($targetIds)) {
+            $this->db->where('rekomendasi_id', (int)$rekomendasi_id)
+                ->where('deleted_at IS NULL')
+                ->where_not_in('instansi_id', $targetIds)
+                ->update('lkpj_tinjut_rekomendasi_dprd', [
+                    'deleted_at' => $now,
+                    'updated_at' => $now
+                ]);
+        }
+    }
+
     public function SaveTinjutRekomendasiDPRD() {
         if (!$this->input->is_ajax_request()) {
             show_404();
@@ -27020,8 +27119,12 @@ public function updateStatusPerjanjianKinerja() {
             $id = (int)$this->input->post('id', TRUE);
             $rekomendasi_id = (int)$this->input->post('rekomendasi_id', TRUE);
             $target_instansi_id = (int)$this->input->post('target_instansi_id', TRUE);
+            $raw_target_ids = $this->input->post('target_instansi_ids', TRUE);
             $tahun = (int)($this->input->post('tahun', TRUE) ?: 2026);
-            $instansi_id = (int)($this->input->post('instansi_id', TRUE) ?: ($this->get_instansi_id() ?: 1));
+            $sessionInstansiId = (int)$this->get_instansi_id();
+            $instansi_id = ($this->is_role_4() && $sessionInstansiId > 0)
+                ? $sessionInstansiId
+                : (int)($this->input->post('instansi_id', TRUE) ?: ($sessionInstansiId ?: 1));
             $kode_wilayah = $this->get_kode_wilayah() ?: ($this->input->post('kodewilayah', TRUE) ?: '35.10');
             $rekomendasi = trim($this->input->post('rekomendasi', TRUE));
             $tindak_lanjut = trim($this->input->post('tindak_lanjut', TRUE));
@@ -27033,6 +27136,12 @@ public function updateStatusPerjanjianKinerja() {
                     throw new Exception('Uraian Rekomendasi DPRD wajib diisi.');
                 }
 
+                $norm = $this->_normalize_dprd_target_instansi($raw_target_ids, $target_instansi_id);
+                $dbTargetInstansiId = $norm['db_instansi_id'];
+                $dbTargetInstansiIdsStr = $norm['db_target_ids'];
+                $targetIds = $norm['ids'];
+                $isAllTarget = $norm['is_all'];
+
                 // If rekomendasi_id is 0 but $id > 0, check if that tinjut row has a master
                 if ($rekomendasi_id <= 0 && $id > 0) {
                     $tRow = $this->db->where('id', $id)->get('lkpj_tinjut_rekomendasi_dprd')->row_array();
@@ -27041,46 +27150,25 @@ public function updateStatusPerjanjianKinerja() {
                     }
                 }
 
+                $now = date('Y-m-d H:i:s');
                 if ($rekomendasi_id > 0) {
-                    $oldMaster = $this->db->where('id', $rekomendasi_id)->get('lkpj_rekomendasi_dprd_master')->row_array();
-                    $targetChanged = ($oldMaster && (int)$oldMaster['instansi_id'] !== (int)$target_instansi_id);
-
                     $this->db->where('id', $rekomendasi_id)->update('lkpj_rekomendasi_dprd_master', [
                         'rekomendasi' => $rekomendasi,
-                        'instansi_id' => $target_instansi_id,
+                        'instansi_id' => $dbTargetInstansiId,
+                        'target_instansi_ids' => $dbTargetInstansiIdsStr,
                         'tahun' => $tahun,
                         'kodewilayah' => $kode_wilayah,
-                        'updated_at' => date('Y-m-d H:i:s')
+                        'updated_at' => $now
                     ]);
 
-                    $tinjutUpdate = [
-                        'instansi_id' => $target_instansi_id,
-                        'rekomendasi' => $rekomendasi,
-                        'tahun' => $tahun,
-                        'kodewilayah' => $kode_wilayah,
-                        'updated_at' => date('Y-m-d H:i:s')
-                    ];
-                    if ($targetChanged) {
-                        $tinjutUpdate['tindak_lanjut'] = null;
-                        $tinjutUpdate['tujuan_masalah'] = null;
-                    }
-
-                    // Sync all tinjut records for this master to the new target_instansi_id
-                    $this->db->where('rekomendasi_id', $rekomendasi_id)->update('lkpj_tinjut_rekomendasi_dprd', $tinjutUpdate);
-
-                    if ($id > 0) {
-                        $singleUpdate = [
-                            'rekomendasi_id' => $rekomendasi_id,
-                            'instansi_id' => $target_instansi_id,
-                            'rekomendasi' => $rekomendasi,
-                            'updated_at' => date('Y-m-d H:i:s')
-                        ];
-                        if ($targetChanged) {
-                            $singleUpdate['tindak_lanjut'] = null;
-                            $singleUpdate['tujuan_masalah'] = null;
-                        }
-                        $this->db->where('id', $id)->update('lkpj_tinjut_rekomendasi_dprd', $singleUpdate);
-                    }
+                    $this->_sync_tinjut_after_master_save(
+                        $rekomendasi_id,
+                        $rekomendasi,
+                        $tahun,
+                        $kode_wilayah,
+                        $targetIds,
+                        $isAllTarget
+                    );
 
                     $msg = 'Rekomendasi DPRD Daerah berhasil diperbarui.';
                 } else {
@@ -27093,44 +27181,43 @@ public function updateStatusPerjanjianKinerja() {
 
                     if ($existingMaster) {
                         $rekomendasi_id = (int)$existingMaster['id'];
-                        $targetChanged = ((int)$existingMaster['instansi_id'] !== (int)$target_instansi_id);
 
                         $this->db->where('id', $rekomendasi_id)->update('lkpj_rekomendasi_dprd_master', [
-                            'instansi_id' => $target_instansi_id,
-                            'updated_at' => date('Y-m-d H:i:s')
+                            'instansi_id' => $dbTargetInstansiId,
+                            'target_instansi_ids' => $dbTargetInstansiIdsStr,
+                            'updated_at' => $now
                         ]);
 
-                        $tinjutUpdate = [
-                            'instansi_id' => $target_instansi_id,
-                            'rekomendasi' => $rekomendasi,
-                            'updated_at' => date('Y-m-d H:i:s')
-                        ];
-                        if ($targetChanged) {
-                            $tinjutUpdate['tindak_lanjut'] = null;
-                            $tinjutUpdate['tujuan_masalah'] = null;
-                        }
-                        $this->db->where('rekomendasi_id', $rekomendasi_id)->update('lkpj_tinjut_rekomendasi_dprd', $tinjutUpdate);
+                        $this->_sync_tinjut_after_master_save(
+                            $rekomendasi_id,
+                            $rekomendasi,
+                            $tahun,
+                            $kode_wilayah,
+                            $targetIds,
+                            $isAllTarget
+                        );
                     } else {
                         $this->db->insert('lkpj_rekomendasi_dprd_master', [
                             'kodewilayah' => $kode_wilayah,
-                            'instansi_id' => $target_instansi_id,
+                            'instansi_id' => $dbTargetInstansiId,
+                            'target_instansi_ids' => $dbTargetInstansiIdsStr,
                             'tahun' => $tahun,
                             'rekomendasi' => $rekomendasi,
-                            'created_at' => date('Y-m-d H:i:s'),
-                            'updated_at' => date('Y-m-d H:i:s')
+                            'created_at' => $now,
+                            'updated_at' => $now
                         ]);
                         $rekomendasi_id = $this->db->insert_id();
                     }
 
                     if ($id > 0) {
-                        $this->db->where('id', $id)->update('lkpj_tinjut_rekomendasi_dprd', [
-                            'rekomendasi_id' => $rekomendasi_id,
-                            'instansi_id' => $target_instansi_id,
-                            'rekomendasi' => $rekomendasi,
-                            'tindak_lanjut' => null,
-                            'tujuan_masalah' => null,
-                            'updated_at' => date('Y-m-d H:i:s')
-                        ]);
+                        $orphanRow = $this->db->where('id', $id)->get('lkpj_tinjut_rekomendasi_dprd')->row_array();
+                        if ($orphanRow && ($isAllTarget || in_array((int)$orphanRow['instansi_id'], $targetIds, true))) {
+                            $this->db->where('id', $id)->update('lkpj_tinjut_rekomendasi_dprd', [
+                                'rekomendasi_id' => $rekomendasi_id,
+                                'rekomendasi' => $rekomendasi,
+                                'updated_at' => $now
+                            ]);
+                        }
                     }
 
                     $msg = 'Rekomendasi DPRD Daerah berhasil disimpan.';
@@ -27146,7 +27233,11 @@ public function updateStatusPerjanjianKinerja() {
 
                 $existing = null;
                 if ($id > 0) {
-                    $existing = $this->db->where('id', $id)->where('deleted_at IS NULL')->get('lkpj_tinjut_rekomendasi_dprd')->row_array();
+                    $this->db->where('id', $id)->where('deleted_at IS NULL');
+                    if ($rekomendasi_id > 0) {
+                        $this->db->where('instansi_id', $instansi_id);
+                    }
+                    $existing = $this->db->get('lkpj_tinjut_rekomendasi_dprd')->row_array();
                 }
                 if (!$existing && $rekomendasi_id > 0) {
                     $existing = $this->db->where('rekomendasi_id', $rekomendasi_id)
@@ -29525,11 +29616,7 @@ public function updateStatusPerjanjianKinerja() {
         $Data['ActiveInstansiId'] = $activeInstansi;
 
         // Data Provinsi untuk filter
-        $Data['Provinsi'] = $this->db
-            ->where("Kode LIKE '__'")
-            ->order_by('Nama')
-            ->get('kodewilayah')
-            ->result_array();
+        $Data['Provinsi'] = fc_get_provinces($this->db);
 
         $this->db->where('deleted_at IS NULL');
         if ($tahun) $this->db->where('tahun', (int)$tahun);
