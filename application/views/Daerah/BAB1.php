@@ -4342,100 +4342,25 @@ th.no-print, td.no-print, .btn-action-icon, .btn-action-edit, .btn-action-del, .
     <!-- ============================================================= -->
     <!-- NARASI & ANALISIS DATA CERDAS (AI)                            -->
     <!-- ============================================================= -->
-    <div class="narasi-card-container no-print">
-      <div class="narasi-card-header">
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <div style="width: 42px; height: 42px; border-radius: 10px; background: linear-gradient(135deg, #00c292 0%, #008f6b 100%); display: flex; align-items: center; justify-content: center; color: #ffffff; font-size: 18px; box-shadow: 0 2px 8px rgba(0, 194, 146, 0.25);">
-            <i class="fa fa-line-chart"></i>
-          </div>
-          <div>
-            <h4 style="margin: 0; font-size: 16px; font-weight: 700; color: #007a5a; letter-spacing: -0.2px;">
-              Narasi &amp; Analisis Data Tabel <?= htmlspecialchars($activeTabel) ?><?= !empty($metaTabel['judul_singkat']) ? ' (' . htmlspecialchars($metaTabel['judul_singkat']) . ')' : '' ?>
-            </h4>
-            <p style="margin: 3px 0 0; font-size: 12px; color: #52796f;">
-              Analisis mendalam, evaluasi kinerja, diagnosis faktor penyebab, dan rekomendasi kebijakan strategis.
-            </p>
-          </div>
-        </div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <button type="button" id="btnGenerateAI" onclick="generateNarasiAI('1', '<?= $activeTabel ?>')" class="btn-notika-primary" style="background: linear-gradient(135deg, #00c292 0%, #009688 100%); border: none; color: #fff; padding: 9px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 3px 10px rgba(0, 194, 146, 0.25); transition: all 0.2s ease;">
-            <i class="fa fa-magic"></i> <span>Mulai Analisis Data</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- OPSI PROMPT & FOKUS ANALISIS -->
-      <div class="narasi-options-panel">
-        <div class="narasi-options-row">
-          <div class="narasi-options-label">
-            <i class="fa fa-sliders" style="color: #00c292;"></i> <span>Fokus Analisis:</span>
-          </div>
-          <div class="narasi-pills-wrap">
-            <button type="button" class="narasi-pill active" data-mode="komprehensif" onclick="setNarasiMode(this, 'komprehensif')">
-              <i class="fa fa-check-circle"></i> Komprehensif &amp; Strategis
-            </button>
-            <button type="button" class="narasi-pill" data-mode="evaluasi_kinerja" onclick="setNarasiMode(this, 'evaluasi_kinerja')">
-              <i class="fa fa-circle-o"></i> Evaluasi Capaian &amp; Deviasi
-            </button>
-            <button type="button" class="narasi-pill" data-mode="efisiensi_anggaran" onclick="setNarasiMode(this, 'efisiensi_anggaran')">
-              <i class="fa fa-circle-o"></i> Efisiensi &amp; Dampak Layanan
-            </button>
-            <button type="button" class="narasi-pill" data-mode="eksekutif" onclick="setNarasiMode(this, 'eksekutif')">
-              <i class="fa fa-circle-o"></i> Ringkasan Eksekutif Pimpinan
-            </button>
-            <input type="hidden" id="selectedModeAnalisis" value="komprehensif">
-          </div>
-        </div>
-
-        <div class="narasi-prompt-custom-row">
-          <div style="flex: 1; position: relative;">
-            <input type="text" id="customPromptInput" class="form-control" placeholder="Instruksi Khusus / Fokus Analisis Tambahan (Opsional) - Contoh: Soroti perbandingan antar kecamatan pesisir dan pegunungan..." style="height: 38px; font-size: 12.5px; border-radius: 6px; border: 1px solid #cbd5e1; padding-left: 36px; background: #ffffff;">
-            <i class="fa fa-pencil" style="position: absolute; left: 12px; top: 12px; color: #94a3b8; font-size: 13px;"></i>
-          </div>
-          <button type="button" class="btn btn-default btn-sm" onclick="clearCustomPrompt()" title="Kosongkan instruksi khusus" style="height: 38px; border-radius: 6px; border: 1px solid #cbd5e1; color: #64748b; background: #ffffff; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center;">
-            <i class="fa fa-times"></i>
-          </button>
-        </div>
-      </div>
-      
-      <div style="padding: 20px;">
-        <div id="aiLoadingIndicator" style="display: none; padding: 18px; background: #f8fafc; border: 1px dashed #00c292; border-radius: 8px; margin-bottom: 15px; text-align: center;">
-          <div style="display: inline-flex; align-items: center; gap: 10px; color: #007a5a; font-weight: 600; font-size: 14px;">
-            <i class="fa fa-circle-o-notch fa-spin fa-lg"></i>
-            <span>Sistem sedang menganalisis data empiris Tabel <?= htmlspecialchars($activeTabel) ?>... Harap tunggu sejenak.</span>
-          </div>
-        </div>
-
-        <div style="position: relative;">
-          <textarea id="narasiTabelAktif" class="narasi-textarea" rows="7" placeholder="Hasil analisis data akan muncul di sini setelah di-generate, atau Anda dapat menyempurnakan analisis secara manual..."><?= htmlspecialchars($narasiTabel) ?></textarea>
-        </div>
-
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; flex-wrap: wrap; gap: 10px;">
-          <div style="font-size: 12px; color: #64748b; display: flex; align-items: center; gap: 6px;">
-            <i class="fa fa-info-circle" style="color: #00c292;"></i>
-            <span>Anda dapat menyunting langsung teks di atas sebelum menyimpannya ke laporan LKPJ.</span>
-          </div>
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <button type="button" onclick="copyNarasiToClipboard()" class="btn btn-default btn-sm" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; font-weight: 600; border-radius: 6px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
-              <i class="fa fa-copy"></i> Salin Teks
-            </button>
-            <?php if (!empty($CanCrud)): ?>
-            <button type="button" id="btnSimpanNarasi" onclick="simpanNarasi('1', '<?= $activeTabel ?>')" class="btn btn-success btn-sm" style="background: #00c292; border: 1px solid #00a87e; color: #fff; font-weight: 600; border-radius: 6px; padding: 6px 18px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(0, 194, 146, 0.2); cursor: pointer;">
-              <i class="fa fa-save"></i> Simpan Narasi
-            </button>
-            <?php elseif (!empty($IsReadOnly)): ?>
-            <button type="button" disabled title="Akun <?= htmlspecialchars($UserRoleLabel ?? 'Kementerian/Nasional') ?> hanya memiliki akses melihat data (Read-Only)" class="btn btn-default btn-sm" style="background: #f1f5f9; border: 1px solid #cbd5e1; color: #64748b; font-weight: 600; border-radius: 6px; padding: 6px 18px; display: inline-flex; align-items: center; gap: 6px; cursor: not-allowed;">
-              <i class="fa fa-eye"></i> Simpan Narasi (Read-Only)
-            </button>
-            <?php else: ?>
-            <button type="button" disabled title="Silakan login terlebih dahulu untuk menyimpan narasi" class="btn btn-default btn-sm" style="background: #e2e8f0; border: 1px solid #cbd5e1; color: #94a3b8; font-weight: 600; border-radius: 6px; padding: 6px 18px; display: inline-flex; align-items: center; gap: 6px; cursor: not-allowed;">
-              <i class="fa fa-lock"></i> Simpan Narasi (Login Diperlukan)
-            </button>
-            <?php endif; ?>
-          </div>
-        </div>
-      </div>
-    </div>
+    <?php
+      $this->load->view('Daerah/_narasi_ai_box', [
+        'narasi_bab' => '1',
+        'narasi_tabel' => $activeTabel,
+        'narasi_title' => 'Narasi & Analisis Data Tabel ' . $activeTabel . (!empty($metaTabel['judul_singkat']) ? ' (' . $metaTabel['judul_singkat'] . ')' : ''),
+        'narasi_subtitle' => 'Lengkapi pengisian manual Apa, Mengapa, dan Bagaimana untuk menyusun paragraf analisis LKPJ bergaya Bahasa Kepala Daerah.',
+        'narasi_tahun' => $TahunAktif,
+        'narasi_instansi_id' => 0,
+        'narasi_data' => $NarasiData ?? ['narasi' => $narasiTabel ?? ''],
+        'narasi_can_crud' => !empty($CanCrud),
+        'narasi_is_readonly' => !empty($IsReadOnly),
+        'narasi_show_mode_pills' => true,
+        'narasi_labels' => [
+          'apa' => 'Definisi / pokok data pada Tabel ' . $activeTabel . ' & gambaran capaian',
+          'mengapa' => 'Alasan terjadi kenaikan / penurunan atau kondisi data pada Tabel ' . $activeTabel,
+          'bagaimana' => 'Cara pencapaian, upaya pengendalian, atau strategi ke depan'
+        ]
+      ]);
+    ?>
 
   </div>
 </div>
@@ -9913,195 +9838,6 @@ function exportTableToExcel() {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-}
-
-// ==============================================================
-// FITUR AI GENERATE & SIMPAN NARASI TABEL (AI)
-// ==============================================================
-function setNarasiMode(btnEl, mode) {
-  document.querySelectorAll('.narasi-pill').forEach(el => {
-    el.classList.remove('active');
-    const icon = el.querySelector('i');
-    if (icon) icon.className = 'fa fa-circle-o';
-  });
-  btnEl.classList.add('active');
-  const activeIcon = btnEl.querySelector('i');
-  if (activeIcon) activeIcon.className = 'fa fa-check-circle';
-  const modeInput = document.getElementById('selectedModeAnalisis');
-  if (modeInput) modeInput.value = mode;
-}
-
-function clearCustomPrompt() {
-  const inp = document.getElementById('customPromptInput');
-  if (inp) {
-    inp.value = '';
-    inp.focus();
-  }
-}
-
-// FITUR ANALISIS & SIMPAN NARASI TABEL (AI)
-// ==============================================================
-function generateNarasiAI(bab, tabel) {
-  const btn = document.getElementById('btnGenerateAI');
-  const loader = document.getElementById('aiLoadingIndicator');
-  const textarea = document.getElementById('narasiTabelAktif') || document.getElementById('narasiTabel1_1');
-  
-  if (!btn || !textarea) return;
-
-  const modeAnalisis = document.getElementById('selectedModeAnalisis')?.value || 'komprehensif';
-  const customPrompt = (document.getElementById('customPromptInput')?.value || '').trim();
-
-  const originalBtnHtml = btn.innerHTML;
-  btn.disabled = true;
-  btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> <span>Menganalisis...</span>';
-  if (loader) loader.style.display = 'block';
-
-  const formData = new FormData();
-  formData.append('bab', bab);
-  formData.append('tabel', tabel);
-  formData.append('tahun', CURRENT_TAHUN);
-  formData.append('mode_analisis', modeAnalisis);
-  formData.append('custom_prompt', customPrompt);
-
-  fetch(`${BASE_URL}Instansi/generate_narasi_ai`, {
-    method: 'POST',
-    body: formData,
-    headers: { 'X-Requested-With': 'XMLHttpRequest' }
-  })
-  .then(res => res.json())
-  .then(data => {
-    btn.disabled = false;
-    btn.innerHTML = originalBtnHtml;
-    if (loader) loader.style.display = 'none';
-
-    if (data.status === 'success') {
-      textarea.value = data.narasi;
-      Swal.fire({
-        icon: 'success',
-        title: 'Analisis Berhasil Di-generate!',
-        text: 'Narasi analisis data Tabel ' + tabel + ' telah berhasil dibuat. Anda dapat meninjau, menyunting, atau menyimpannya.',
-        timer: 3000,
-        showConfirmButton: true,
-        confirmButtonColor: '#00c292'
-      });
-    } else {
-      Swal.fire({
-        icon: 'error',
-        title: 'Gagal Menganalisis Data',
-        text: data.message || 'Terjadi kesalahan saat memproses analisis data.'
-      });
-    }
-  })
-  .catch(err => {
-    btn.disabled = false;
-    btn.innerHTML = originalBtnHtml;
-    if (loader) loader.style.display = 'none';
-    Swal.fire({
-      icon: 'error',
-      title: 'Kesalahan Sistem',
-      text: 'Tidak dapat terhubung ke server. Silakan periksa koneksi jaringan Anda.'
-    });
-  });
-}
-
-function simpanNarasi(bab, tabel) {
-  const btn = document.getElementById('btnSimpanNarasi');
-  const textarea = document.getElementById('narasiTabelAktif') || document.getElementById('narasiTabel1_1');
-  
-  if (!textarea) return;
-  const narasiVal = textarea.value.trim();
-  if (!narasiVal) {
-    Swal.fire({
-      icon: 'warning',
-      title: 'Narasi Kosong',
-      text: 'Silakan ketikkan atau generate narasi terlebih dahulu sebelum menyimpan.'
-    });
-    return;
-  }
-
-  const originalBtnHtml = btn ? btn.innerHTML : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Menyimpan...';
-  }
-
-  const formData = new FormData();
-  formData.append('bab', bab);
-  formData.append('tabel', tabel);
-  formData.append('tahun', CURRENT_TAHUN);
-  formData.append('narasi', narasiVal);
-
-  fetch(`${BASE_URL}Instansi/simpan_narasi`, {
-    method: 'POST',
-    body: formData,
-    headers: { 'X-Requested-With': 'XMLHttpRequest' }
-  })
-  .then(res => res.json())
-  .then(data => {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = originalBtnHtml;
-    }
-
-    if (data.status === 'success') {
-      Swal.fire({
-        icon: 'success',
-        title: 'Tersimpan!',
-        text: data.message,
-        timer: 2000,
-        showConfirmButton: false
-      });
-    } else {
-      Swal.fire({
-        icon: 'error',
-        title: 'Gagal Menyimpan',
-        text: data.message || 'Terjadi kesalahan saat menyimpan narasi.'
-      });
-    }
-  })
-  .catch(err => {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = originalBtnHtml;
-    }
-    Swal.fire({
-      icon: 'error',
-      title: 'Kesalahan Sistem',
-      text: 'Gagal mengirim data ke server.'
-    });
-  });
-}
-
-function copyNarasiToClipboard() {
-  const textarea = document.getElementById('narasiTabelAktif') || document.getElementById('narasiTabel1_1');
-  if (!textarea || !textarea.value.trim()) {
-    Swal.fire({
-      icon: 'info',
-      title: 'Teks Kosong',
-      text: 'Belum ada narasi yang dapat disalin.'
-    });
-    return;
-  }
-
-  navigator.clipboard.writeText(textarea.value).then(() => {
-    Swal.fire({
-      icon: 'success',
-      title: 'Berhasil Disalin!',
-      text: 'Teks narasi telah disalin ke papan klip.',
-      timer: 1500,
-      showConfirmButton: false
-    });
-  }).catch(() => {
-    textarea.select();
-    document.execCommand('copy');
-    Swal.fire({
-      icon: 'success',
-      title: 'Berhasil Disalin!',
-      text: 'Teks narasi telah disalin ke papan klip.',
-      timer: 1500,
-      showConfirmButton: false
-    });
-  });
 }
 </script>
 

@@ -697,6 +697,104 @@ textarea.form-control-ui {
   margin-bottom: 12px;
   text-align: center;
 }
+.subrow-amb-banner {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #78350f;
+  line-height: 1.5;
+}
+.subrow-amb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+@media (max-width: 992px) {
+  .subrow-amb-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.subrow-amb-field {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px;
+}
+.subrow-amb-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 3px;
+}
+.subrow-amb-sub {
+  font-size: 11px;
+  color: #64748b;
+  margin-bottom: 6px;
+}
+.subrow-amb-textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #1e293b;
+  resize: vertical;
+  min-height: 74px;
+  background: #ffffff;
+  outline: none;
+}
+.subrow-amb-textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
+}
+.subrow-amb-actionbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.subrow-ready-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #b45309;
+  background: #fef3c7;
+  border: 1px dashed #f59e0b;
+  padding: 6px 11px;
+  border-radius: 6px;
+}
+.btn-indikator-generate-ai {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  border: none;
+  color: #ffffff;
+  padding: 7px 15px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+}
+.btn-indikator-generate-ai:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
 @media print {
   .narasi-subrow {
     display: table-row !important;
@@ -887,6 +985,26 @@ textarea.form-control-ui {
     </div>
   </div>
 
+  <?php
+    $this->load->view('Daerah/_narasi_ai_box', [
+      'narasi_bab' => '3',
+      'narasi_tabel' => '3.4A',
+      'narasi_title' => 'Narasi Capaian Indikator Kinerja Utama / IKU (BAB 3.4 Bagian A)',
+      'narasi_subtitle' => 'Lengkapi pengisian manual Apa, Mengapa, dan Bagaimana untuk menyusun paragraf capaian kinerja IKU bergaya Bahasa Kepala Daerah.',
+      'narasi_tahun' => $TahunAktif,
+      'narasi_instansi_id' => 0,
+      'narasi_data' => $NarasiData ?? [],
+      'narasi_can_crud' => !empty($CanCrud),
+      'narasi_is_readonly' => !empty($IsReadOnly),
+      'narasi_show_mode_pills' => true,
+      'narasi_labels' => [
+        'apa' => 'Definisi indikator IKU / sasaran daerah & gambaran capaian terhadap target',
+        'mengapa' => 'Alasan terjadinya kenaikan atau penurunan capaian IKU pada tahun berjalan',
+        'bagaimana' => 'Cara pencapaian target indikator IKU, program pendukung, dan strategi tindak lanjut'
+      ]
+    ]);
+  ?>
+
   <!-- ================================================================ -->
   <!-- TABEL 2: PERKEMBANGAN IKU 2021 - 2025 (RELASI IKU RPJMD)         -->
   <!-- ================================================================ -->
@@ -971,6 +1089,13 @@ textarea.form-control-ui {
                 </td>
               </tr>
               <!-- Sub-Row Collapsible Narasi AI per Indikator -->
+              <?php
+                $rowApa = $p['input_apa'] ?? '';
+                $rowMengapa = $p['input_mengapa'] ?? '';
+                $rowBagaimana = $p['input_bagaimana'] ?? '';
+                $rowSumber = $p['sumber_data'] ?? '';
+                $rowReady = (trim($rowApa) !== '' && trim($rowMengapa) !== '' && trim($rowBagaimana) !== '');
+              ?>
               <tr id="narasiRow_<?= $p['id'] ?>" class="narasi-subrow" style="display: none;">
                 <td colspan="8">
                   <div class="narasi-box-container">
@@ -979,16 +1104,13 @@ textarea.form-control-ui {
                         <span style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; background: #eff6ff; color: #2563eb; font-size: 13px;">
                           <i class="fa fa-magic"></i>
                         </span>
-                        <span>Analisis &amp; Narasi Tren: <b><?= htmlspecialchars($p['uraian_indikator']) ?></b></span>
+                        <span>Narasi Capaian IKU: <b><?= htmlspecialchars($p['uraian_indikator']) ?></b></span>
                         <span id="badgeNarasiStatus_<?= $p['id'] ?>" class="narasi-status-badge <?= !empty($p['narasi']) ? 'narasi-status-saved' : 'narasi-status-empty' ?>">
                           <?= !empty($p['narasi']) ? '<i class="fa fa-check-circle"></i> Tersimpan di Dokumen LKPJ' : '<i class="fa fa-circle-o"></i> Belum Di-generate' ?>
                         </span>
                       </div>
                       <div class="button-icon-btn button-icon-btn-cl notika-action-group no-print">
                         <?php if ($CanCrud): ?>
-                          <button type="button" id="btnGenAI_<?= $p['id'] ?>" class="btn btn-sm btn-info notika-btn-info info-icon-notika btn-notika-subrow" onclick="generateNarasiIndikator(<?= $p['id'] ?>)" data-toggle="tooltip" data-placement="top" title="Generate narasi otomatis menggunakan AI">
-                            <i class="fa fa-magic"></i>
-                          </button>
                           <button type="button" id="btnSaveAI_<?= $p['id'] ?>" class="btn btn-sm btn-success notika-btn-success success-icon-notika btn-notika-subrow" onclick="simpanNarasiIndikator(<?= $p['id'] ?>)" data-toggle="tooltip" data-placement="top" title="Simpan perubahan narasi ke database">
                             <i class="fa fa-save"></i>
                           </button>
@@ -1002,15 +1124,52 @@ textarea.form-control-ui {
                       </div>
                     </div>
 
+                    <div class="subrow-amb-banner no-print">
+                      <strong><i class="fa fa-bullhorn"></i> Instruksi Narasi (Bahasa Pak Bupati / Kepala Daerah):</strong>
+                      Berikan penjelasan menggunakan bahasa Kepala Daerah yang <u>formal, resmi, terstruktur, dan lugas</u> minimal mencakup <strong>Apa</strong>, <strong>Mengapa</strong>, dan <strong>Bagaimana</strong>.
+                      <em>"Penulisan kalimat/narasi tidak copy-paste dengan tahun kemarin"</em> &bull; <em>"Hasil disusun komprehensif sesuai data masukan manual"</em>.
+                    </div>
+
+                    <div class="subrow-amb-grid no-print">
+                      <div class="subrow-amb-field">
+                        <label for="narasiApa_<?= $p['id'] ?>">Apa <span style="color:#dc2626;">*</span></label>
+                        <div class="subrow-amb-sub">Definisi indikator</div>
+                        <textarea id="narasiApa_<?= $p['id'] ?>" class="subrow-amb-textarea" placeholder="Jelaskan definisi indikator <?= htmlspecialchars($p['uraian_indikator']) ?> secara manual..." oninput="checkIndikatorReady(<?= $p['id'] ?>)" <?= !$CanCrud ? 'readonly' : '' ?>><?= htmlspecialchars($rowApa) ?></textarea>
+                      </div>
+                      <div class="subrow-amb-field">
+                        <label for="narasiMengapa_<?= $p['id'] ?>">Mengapa <span style="color:#dc2626;">*</span></label>
+                        <div class="subrow-amb-sub">Terjadi kenaikan/penurunan capaian indikator tersebut</div>
+                        <textarea id="narasiMengapa_<?= $p['id'] ?>" class="subrow-amb-textarea" placeholder="Jelaskan alasan kenaikan/penurunan capaian 2021-<?= (int)$TahunAktif ?>..." oninput="checkIndikatorReady(<?= $p['id'] ?>)" <?= !$CanCrud ? 'readonly' : '' ?>><?= htmlspecialchars($rowMengapa) ?></textarea>
+                      </div>
+                      <div class="subrow-amb-field">
+                        <label for="narasiBagaimana_<?= $p['id'] ?>">Bagaimana <span style="color:#dc2626;">*</span></label>
+                        <div class="subrow-amb-sub">Cara pencapaian indikator tersebut</div>
+                        <textarea id="narasiBagaimana_<?= $p['id'] ?>" class="subrow-amb-textarea" placeholder="Jelaskan cara/strategi pencapaian indikator tersebut..." oninput="checkIndikatorReady(<?= $p['id'] ?>)" <?= !$CanCrud ? 'readonly' : '' ?>><?= htmlspecialchars($rowBagaimana) ?></textarea>
+                      </div>
+                    </div>
+
+                    <div class="subrow-amb-actionbar no-print">
+                      <?php if ($CanCrud): ?>
+                      <div>
+                        <span id="genHint_<?= $p['id'] ?>" class="subrow-ready-hint" style="display: <?= $rowReady ? 'none' : 'inline-flex' ?>;">
+                          <i class="fa fa-lock"></i> Isi Apa, Mengapa &amp; Bagaimana untuk memunculkan tombol Generate AI
+                        </span>
+                        <button type="button" id="btnGenAI_<?= $p['id'] ?>" class="btn-indikator-generate-ai" style="display: <?= $rowReady ? 'inline-flex' : 'none' ?>;" onclick="generateNarasiIndikator(<?= $p['id'] ?>)">
+                          <i class="fa fa-magic"></i> Generate AI
+                        </button>
+                      </div>
+                      <?php endif; ?>
+                    </div>
+
                     <!-- Indikator Loading AI -->
                     <div id="loadingAI_<?= $p['id'] ?>" class="narasi-loader-box">
                       <span style="color: #1d4ed8; font-weight: 600; font-size: 12.5px;">
-                        <i class="fa fa-spinner fa-spin"></i> AI sedang menyusun analisis tren 2021 - 2025 untuk <?= htmlspecialchars($p['uraian_indikator']) ?>... Mohon tunggu sejenak.
+                        <i class="fa fa-spinner fa-spin"></i> AI sedang menyusun narasi paragraf resmi bergaya Bahasa Kepala Daerah untuk <?= htmlspecialchars($p['uraian_indikator']) ?>... Mohon tunggu sejenak.
                       </span>
                     </div>
 
                     <!-- Area Teks Narasi -->
-                    <textarea id="narasiInput_<?= $p['id'] ?>" class="narasi-textarea-custom" rows="4" placeholder="Narasi analisis tren indikator ini akan muncul di sini setelah di-generate oleh AI, atau Anda dapat menyusunnya secara manual..." oninput="updateCharCount(<?= $p['id'] ?>)" <?= !$CanCrud ? 'readonly' : '' ?>><?= htmlspecialchars($p['narasi'] ?? '') ?></textarea>
+                    <textarea id="narasiInput_<?= $p['id'] ?>" class="narasi-textarea-custom" rows="5" placeholder="Paragraf narasi resmi hasil Generate AI (Bahasa Pak Bupati / Kepala Daerah, komprehensif Apa-Mengapa-Bagaimana sesuai masukan manual) akan tampil di sini..." oninput="updateCharCount(<?= $p['id'] ?>)" <?= !$CanCrud ? 'readonly' : '' ?>><?= htmlspecialchars($p['narasi'] ?? '') ?></textarea>
                     
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 11px; color: #64748b;">
                       <span><i class="fa fa-info-circle" style="color: #2563eb;"></i> Teks narasi di atas adalah analisis resmi LKPJ per indikator yang dapat diedit, disimpan, dan dicetak.</span>
@@ -1163,6 +1322,19 @@ function toggleNarasiRow(id) {
   }
 }
 
+// Cek kelengkapan input manual Apa, Mengapa, Bagaimana per indikator
+function checkIndikatorReady(id) {
+  const apa = (document.getElementById(`narasiApa_${id}`)?.value || '').trim();
+  const mengapa = (document.getElementById(`narasiMengapa_${id}`)?.value || '').trim();
+  const bagaimana = (document.getElementById(`narasiBagaimana_${id}`)?.value || '').trim();
+  const ready = (apa.length > 0 && mengapa.length > 0 && bagaimana.length > 0);
+  const btn = document.getElementById(`btnGenAI_${id}`);
+  const hint = document.getElementById(`genHint_${id}`);
+  if (btn) btn.style.display = ready ? 'inline-flex' : 'none';
+  if (hint) hint.style.display = ready ? 'none' : 'inline-flex';
+  return ready;
+}
+
 // Generate Narasi Analisis Tren dengan AI
 async function generateNarasiIndikator(id) {
   const btn = document.getElementById(`btnGenAI_${id}`);
@@ -1173,9 +1345,18 @@ async function generateNarasiIndikator(id) {
 
   if (!btn || !textarea) return;
 
+  const apa = (document.getElementById(`narasiApa_${id}`)?.value || '').trim();
+  const mengapa = (document.getElementById(`narasiMengapa_${id}`)?.value || '').trim();
+  const bagaimana = (document.getElementById(`narasiBagaimana_${id}`)?.value || '').trim();
+
+  if (!apa || !mengapa || !bagaimana) {
+    Swal.fire('Lengkapi Masukan Manual', 'Mohon isi poin Apa, Mengapa, dan Bagaimana secara manual terlebih dahulu.', 'warning');
+    return;
+  }
+
   const originalBtnHtml = btn.innerHTML;
   btn.disabled = true;
-  btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
+  btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Menyusun...';
   if (loader) loader.style.display = 'block';
 
   try {
@@ -1183,6 +1364,9 @@ async function generateNarasiIndikator(id) {
     fd.append('id', id);
     fd.append('kodewilayah', CURRENT_KODEWILAYAH);
     fd.append('tahun', CURRENT_TAHUN);
+    fd.append('apa', apa);
+    fd.append('mengapa', mengapa);
+    fd.append('bagaimana', bagaimana);
 
     const res = await safeFetchJson(`${BASE_URL}Instansi/GenerateNarasiIkuPerkembangan`, {
       method: 'POST',
@@ -1254,6 +1438,9 @@ async function simpanNarasiIndikator(id) {
     fd.append('id', id);
     fd.append('kodewilayah', CURRENT_KODEWILAYAH);
     fd.append('narasi', textarea.value);
+    fd.append('apa', (document.getElementById(`narasiApa_${id}`)?.value || '').trim());
+    fd.append('mengapa', (document.getElementById(`narasiMengapa_${id}`)?.value || '').trim());
+    fd.append('bagaimana', (document.getElementById(`narasiBagaimana_${id}`)?.value || '').trim());
 
     const res = await safeFetchJson(`${BASE_URL}Instansi/SaveNarasiIkuPerkembangan`, {
       method: 'POST',
@@ -1344,14 +1531,24 @@ async function batchGenerateSemuaNarasi() {
   }
 
   const ids = [];
+  let skippedCount = 0;
   allSubrows.forEach(r => {
     const id = r.id.replace('narasiRow_', '');
-    if (id) ids.push(id);
+    if (id && checkIndikatorReady(id)) {
+      ids.push(id);
+    } else if (id) {
+      skippedCount++;
+    }
   });
 
+  if (ids.length === 0) {
+    Swal.fire('Isi Manual Terlebih Dahulu', 'Belum ada indikator yang terisi lengkap poin Apa, Mengapa, dan Bagaimana. Silakan lengkapi secara manual terlebih dahulu.', 'warning');
+    return;
+  }
+
   const confirmRes = await Swal.fire({
-    title: 'Generate Semua Narasi AI?',
-    text: `Sistem AI akan menganalisis tren data dan menyusun narasi untuk ${ids.length} indikator perkembangan secara berurutan.`,
+    title: 'Generate Narasi AI Terjadwal?',
+    text: `Sistem AI akan menyusun narasi untuk ${ids.length} indikator yang sudah terisi poin Apa, Mengapa, dan Bagaimana${skippedCount > 0 ? ' (' + skippedCount + ' indikator dilewati karena belum lengkap)' : ''}.`,
     icon: 'question',
     showCancelButton: true,
     confirmButtonColor: '#2563eb',
@@ -1382,6 +1579,9 @@ async function batchGenerateSemuaNarasi() {
       fd.append('id', id);
       fd.append('kodewilayah', CURRENT_KODEWILAYAH);
       fd.append('tahun', CURRENT_TAHUN);
+      fd.append('apa', (document.getElementById(`narasiApa_${id}`)?.value || '').trim());
+      fd.append('mengapa', (document.getElementById(`narasiMengapa_${id}`)?.value || '').trim());
+      fd.append('bagaimana', (document.getElementById(`narasiBagaimana_${id}`)?.value || '').trim());
 
       const res = await safeFetchJson(`${BASE_URL}Instansi/GenerateNarasiIkuPerkembangan`, {
         method: 'POST',

@@ -25880,6 +25880,8 @@ public function updateStatusPerjanjianKinerja() {
         } else {
             $Data['Items'] = $this->db->order_by('id', 'ASC')->get('lkpj_kebijakan_strategis')->result_array();
         }
+        $Data['CanCrud'] = $this->can_crud_lkpj_for_wilayah($KodeWilayah);
+        $Data['NarasiData'] = $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, '3', '3.2', $activeInstansi);
 
         $this->load->view('Daerah/header', $Header);
         $this->load->view('Daerah/PengisianKebijakanStrategis', $Data);
@@ -26117,6 +26119,8 @@ public function updateStatusPerjanjianKinerja() {
         } else {
             $Data['Groups'] = $this->_get_capaian_program_kegiatan_groups((int)$tahun, $filter_urusan, $activeInstansi);
         }
+        $Data['CanCrud'] = $this->can_crud_lkpj_for_wilayah($KodeWilayah);
+        $Data['NarasiData'] = $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, '3', '3.1', $activeInstansi);
 
         $this->load->view('Daerah/header', $Header);
         $this->load->view('Daerah/PengisianCapaianProgramKegiatan', $Data);
@@ -26654,14 +26658,39 @@ public function updateStatusPerjanjianKinerja() {
     // 3. E-LKPJ: PENGISIAN TINJUT REKOMENDASI DPRD N-1
     // ================================================================
 
+    private function _sanitize_db_text($text) {
+        $str = trim((string)$text);
+        if ($str === '') return '';
+        if (function_exists('mb_convert_encoding')) {
+            $str = mb_convert_encoding($str, 'UTF-8', 'UTF-8');
+        }
+        $charset = strtolower((string)($this->db->char_set ?? 'utf8'));
+        if ($charset !== 'utf8mb4') {
+            $str = preg_replace('/[\xF0-\xF7][\x80-\xBF]{3}/', '', $str);
+        }
+        return $str;
+    }
+
     private function _ensure_tinjut_dprd_table() {
+        static $ensured = false;
+        if ($ensured) {
+            return;
+        }
+        $ensured = true;
+
+        $flagFile = APPPATH . 'cache/dprd_schema_v2.flag';
+        if (@is_file($flagFile)) {
+            return;
+        }
+
         if (!$this->db->table_exists('lkpj_rekomendasi_dprd_master')) {
             $this->db->query("CREATE TABLE IF NOT EXISTS `lkpj_rekomendasi_dprd_master` (
               `id` INT(11) NOT NULL AUTO_INCREMENT,
               `kodewilayah` VARCHAR(20) DEFAULT '35.12',
               `instansi_id` INT(11) DEFAULT 0,
+              `target_instansi_ids` LONGTEXT NULL,
               `tahun` INT(4) NOT NULL DEFAULT 2026,
-              `rekomendasi` TEXT NOT NULL,
+              `rekomendasi` LONGTEXT NOT NULL,
               `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
               `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
               `deleted_at` DATETIME DEFAULT NULL,
@@ -26673,7 +26702,17 @@ public function updateStatusPerjanjianKinerja() {
                 $this->db->query("ALTER TABLE `lkpj_rekomendasi_dprd_master` ADD COLUMN `instansi_id` INT(11) DEFAULT 0 AFTER `kodewilayah`, ADD INDEX (`instansi_id`)");
             }
             if (!$this->db->field_exists('target_instansi_ids', 'lkpj_rekomendasi_dprd_master')) {
-                $this->db->query("ALTER TABLE `lkpj_rekomendasi_dprd_master` ADD COLUMN `target_instansi_ids` TEXT NULL AFTER `instansi_id`");
+                $this->db->query("ALTER TABLE `lkpj_rekomendasi_dprd_master` ADD COLUMN `target_instansi_ids` LONGTEXT NULL AFTER `instansi_id`");
+            }
+            $mCols = $this->db->query("SHOW COLUMNS FROM `lkpj_rekomendasi_dprd_master`")->result_array();
+            foreach ($mCols as $col) {
+                $cType = strtolower((string)($col['Type'] ?? ''));
+                if ($col['Field'] === 'rekomendasi' && $cType === 'text') {
+                    $this->db->query("ALTER TABLE `lkpj_rekomendasi_dprd_master` MODIFY COLUMN `rekomendasi` LONGTEXT NOT NULL");
+                }
+                if ($col['Field'] === 'target_instansi_ids' && $cType === 'text') {
+                    $this->db->query("ALTER TABLE `lkpj_rekomendasi_dprd_master` MODIFY COLUMN `target_instansi_ids` LONGTEXT NULL");
+                }
             }
         }
 
@@ -26684,9 +26723,9 @@ public function updateStatusPerjanjianKinerja() {
               `kodewilayah` VARCHAR(20) DEFAULT '35.12',
               `instansi_id` INT(11) DEFAULT 1,
               `tahun` INT(4) NOT NULL DEFAULT 2026,
-              `rekomendasi` TEXT DEFAULT NULL,
-              `tindak_lanjut` TEXT DEFAULT NULL,
-              `tujuan_masalah` TEXT DEFAULT NULL,
+              `rekomendasi` LONGTEXT DEFAULT NULL,
+              `tindak_lanjut` LONGTEXT DEFAULT NULL,
+              `tujuan_masalah` LONGTEXT DEFAULT NULL,
               `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
               `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
               `deleted_at` DATETIME DEFAULT NULL,
@@ -26697,6 +26736,14 @@ public function updateStatusPerjanjianKinerja() {
         } else {
             if (!$this->db->field_exists('rekomendasi_id', 'lkpj_tinjut_rekomendasi_dprd')) {
                 $this->db->query("ALTER TABLE `lkpj_tinjut_rekomendasi_dprd` ADD COLUMN `rekomendasi_id` INT(11) DEFAULT NULL AFTER `id`, ADD INDEX (`rekomendasi_id`)");
+            }
+            $tCols = $this->db->query("SHOW COLUMNS FROM `lkpj_tinjut_rekomendasi_dprd`")->result_array();
+            foreach ($tCols as $col) {
+                $cType = strtolower((string)($col['Type'] ?? ''));
+                if ($cType === 'text' && in_array($col['Field'], ['rekomendasi', 'tindak_lanjut', 'tujuan_masalah'], true)) {
+                    $nullClause = ($col['Field'] === 'rekomendasi') ? 'LONGTEXT DEFAULT NULL' : 'LONGTEXT DEFAULT NULL';
+                    $this->db->query("ALTER TABLE `lkpj_tinjut_rekomendasi_dprd` MODIFY COLUMN `{$col['Field']}` {$nullClause}");
+                }
             }
         }
 
@@ -26743,6 +26790,14 @@ public function updateStatusPerjanjianKinerja() {
             SET t.instansi_id = m.instansi_id 
             WHERE t.instansi_id != m.instansi_id AND m.instansi_id > 0 AND m.deleted_at IS NULL
               AND (m.target_instansi_ids IS NULL OR m.target_instansi_ids = '' OR LOCATE(',', m.target_instansi_ids) = 0)");
+
+        $cacheDir = dirname($flagFile);
+        if (!@is_dir($cacheDir)) {
+            @mkdir($cacheDir, 0755, true);
+        }
+        if (@is_dir($cacheDir) && @is_writable($cacheDir)) {
+            @file_put_contents($flagFile, date('Y-m-d H:i:s'));
+        }
     }
 
     private function _parse_dprd_target_ids($row) {
@@ -26801,16 +26856,17 @@ public function updateStatusPerjanjianKinerja() {
         foreach ($tinjuts as $t) {
             if (!empty($t['rekomendasi_id'])) {
                 $tinjuts_by_rekom[(int)$t['rekomendasi_id']][] = $t;
-            }
-            if (!empty($t['rekomendasi'])) {
-                $tinjuts_by_text[trim($t['rekomendasi'])][] = $t;
+            } elseif (!empty($t['rekomendasi'])) {
+                $tinjuts_by_text[trim((string)$t['rekomendasi'])][] = $t;
             }
         }
 
         $items = [];
-        $usedTinjutIds = [];
+        $usedTinjutMap = [];
+        $mastersById = [];
 
         foreach ($masters as $m) {
+            $mastersById[(int)$m['id']] = $m;
             $targetIds = $this->_parse_dprd_target_ids($m);
             $isAllTarget = (empty($targetIds) || (count($targetIds) === 1 && $targetIds[0] === 0));
 
@@ -26821,12 +26877,12 @@ public function updateStatusPerjanjianKinerja() {
             $matchedRows = [];
             if (!empty($m['id']) && isset($tinjuts_by_rekom[(int)$m['id']])) {
                 $matchedRows = $tinjuts_by_rekom[(int)$m['id']];
-            } elseif (!empty($m['rekomendasi']) && isset($tinjuts_by_text[trim($m['rekomendasi'])])) {
-                $matchedRows = $tinjuts_by_text[trim($m['rekomendasi'])];
+            } elseif (!empty($m['rekomendasi']) && isset($tinjuts_by_text[trim((string)$m['rekomendasi'])])) {
+                $matchedRows = $tinjuts_by_text[trim((string)$m['rekomendasi'])];
             }
 
             foreach ($matchedRows as $mr) {
-                $usedTinjutIds[] = $mr['id'];
+                $usedTinjutMap[(int)$mr['id']] = true;
             }
 
             if ($isAllTarget) {
@@ -26901,9 +26957,10 @@ public function updateStatusPerjanjianKinerja() {
 
         // Standalone tinjut records
         foreach ($tinjuts as $t) {
-            if (!in_array($t['id'], $usedTinjutIds)) {
+            if (!isset($usedTinjutMap[(int)$t['id']])) {
                 if (!empty($t['rekomendasi_id'])) {
-                    $mRow = $this->db->where('id', (int)$t['rekomendasi_id'])->where('deleted_at IS NULL')->get('lkpj_rekomendasi_dprd_master')->row_array();
+                    $rid = (int)$t['rekomendasi_id'];
+                    $mRow = isset($mastersById[$rid]) ? $mastersById[$rid] : null;
                     if ($mRow) {
                         $mTargets = $this->_parse_dprd_target_ids($mRow);
                         if ($instansi_id > 0 && !in_array(0, $mTargets, true) && !in_array((int)$instansi_id, $mTargets, true)) {
@@ -27003,6 +27060,8 @@ public function updateStatusPerjanjianKinerja() {
             'filled' => $filled,
             'pending' => $pending
         ];
+        $Data['CanCrud'] = $this->can_crud_lkpj_for_wilayah($KodeWilayah);
+        $Data['NarasiData'] = $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, '3', '3.3', $activeInstansi);
 
         $this->load->view('Daerah/header', $Header);
         $this->load->view('Daerah/PengisianTinjutRekomendasiDPRDn1', $Data);
@@ -27042,7 +27101,8 @@ public function updateStatusPerjanjianKinerja() {
         $total = count($items);
         $pending = $total - $filled;
 
-        echo json_encode([
+        $jsonFlags = (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0) | JSON_UNESCAPED_UNICODE;
+        $json = json_encode([
             'status' => 'success',
             'data' => $items,
             'stats' => [
@@ -27050,7 +27110,8 @@ public function updateStatusPerjanjianKinerja() {
                 'filled' => $filled,
                 'pending' => $pending
             ]
-        ]);
+        ], $jsonFlags);
+        echo ($json !== false) ? $json : json_encode(['status' => 'error', 'message' => 'Gagal memformat data JSON.']);
     }
 
     private function _normalize_dprd_target_instansi($rawTargets, $fallbackSingleId = 0) {
@@ -27113,6 +27174,9 @@ public function updateStatusPerjanjianKinerja() {
         }
         header('Content-Type: application/json');
 
+        $prevDbDebug = $this->db->db_debug;
+        $this->db->db_debug = FALSE;
+
         try {
             $this->_ensure_tinjut_dprd_table();
 
@@ -27126,13 +27190,20 @@ public function updateStatusPerjanjianKinerja() {
                 ? $sessionInstansiId
                 : (int)($this->input->post('instansi_id', TRUE) ?: ($sessionInstansiId ?: 1));
             $kode_wilayah = $this->get_kode_wilayah() ?: ($this->input->post('kodewilayah', TRUE) ?: '35.10');
-            $rekomendasi = trim($this->input->post('rekomendasi', TRUE));
-            $tindak_lanjut = trim($this->input->post('tindak_lanjut', TRUE));
-            $tujuan_masalah = trim($this->input->post('tujuan_masalah', TRUE));
+            $rekomendasi = $this->_sanitize_db_text($this->input->post('rekomendasi', FALSE));
+            $tindak_lanjut = $this->_sanitize_db_text($this->input->post('tindak_lanjut', FALSE));
+            $tujuan_masalah = $this->_sanitize_db_text($this->input->post('tujuan_masalah', FALSE));
             $action_type = $this->input->post('action_type', TRUE);
 
+            $checkDbError = function($ok) {
+                $err = $this->db->error();
+                if ($ok === false || (!empty($err['code']) && (int)$err['code'] !== 0)) {
+                    throw new Exception('Gagal menyimpan ke database: ' . (!empty($err['message']) ? $err['message'] : 'Kesalahan database'));
+                }
+            };
+
             if ($action_type === 'daerah_master') {
-                if (empty($rekomendasi)) {
+                if ($rekomendasi === '') {
                     throw new Exception('Uraian Rekomendasi DPRD wajib diisi.');
                 }
 
@@ -27152,7 +27223,7 @@ public function updateStatusPerjanjianKinerja() {
 
                 $now = date('Y-m-d H:i:s');
                 if ($rekomendasi_id > 0) {
-                    $this->db->where('id', $rekomendasi_id)->update('lkpj_rekomendasi_dprd_master', [
+                    $okUpd = $this->db->where('id', $rekomendasi_id)->update('lkpj_rekomendasi_dprd_master', [
                         'rekomendasi' => $rekomendasi,
                         'instansi_id' => $dbTargetInstansiId,
                         'target_instansi_ids' => $dbTargetInstansiIdsStr,
@@ -27160,6 +27231,7 @@ public function updateStatusPerjanjianKinerja() {
                         'kodewilayah' => $kode_wilayah,
                         'updated_at' => $now
                     ]);
+                    $checkDbError($okUpd);
 
                     $this->_sync_tinjut_after_master_save(
                         $rekomendasi_id,
@@ -27172,21 +27244,25 @@ public function updateStatusPerjanjianKinerja() {
 
                     $msg = 'Rekomendasi DPRD Daerah berhasil diperbarui.';
                 } else {
-                    $existingMaster = $this->db->where('tahun', $tahun)
-                        ->where('kodewilayah', $kode_wilayah)
-                        ->where('rekomendasi', $rekomendasi)
-                        ->where('deleted_at IS NULL')
-                        ->get('lkpj_rekomendasi_dprd_master')
-                        ->row_array();
+                    $existingMaster = null;
+                    if ($id > 0) {
+                        $existingMaster = $this->db->where('tahun', $tahun)
+                            ->where('kodewilayah', $kode_wilayah)
+                            ->where('rekomendasi', $rekomendasi)
+                            ->where('deleted_at IS NULL')
+                            ->get('lkpj_rekomendasi_dprd_master')
+                            ->row_array();
+                    }
 
                     if ($existingMaster) {
                         $rekomendasi_id = (int)$existingMaster['id'];
 
-                        $this->db->where('id', $rekomendasi_id)->update('lkpj_rekomendasi_dprd_master', [
+                        $okUpd = $this->db->where('id', $rekomendasi_id)->update('lkpj_rekomendasi_dprd_master', [
                             'instansi_id' => $dbTargetInstansiId,
                             'target_instansi_ids' => $dbTargetInstansiIdsStr,
                             'updated_at' => $now
                         ]);
+                        $checkDbError($okUpd);
 
                         $this->_sync_tinjut_after_master_save(
                             $rekomendasi_id,
@@ -27197,7 +27273,7 @@ public function updateStatusPerjanjianKinerja() {
                             $isAllTarget
                         );
                     } else {
-                        $this->db->insert('lkpj_rekomendasi_dprd_master', [
+                        $okIns = $this->db->insert('lkpj_rekomendasi_dprd_master', [
                             'kodewilayah' => $kode_wilayah,
                             'instansi_id' => $dbTargetInstansiId,
                             'target_instansi_ids' => $dbTargetInstansiIdsStr,
@@ -27206,6 +27282,7 @@ public function updateStatusPerjanjianKinerja() {
                             'created_at' => $now,
                             'updated_at' => $now
                         ]);
+                        $checkDbError($okIns);
                         $rekomendasi_id = $this->db->insert_id();
                     }
 
@@ -27224,10 +27301,10 @@ public function updateStatusPerjanjianKinerja() {
                 }
             } else {
                 // Instansi input Tindak Lanjut & Tujuan / Masalah
-                if (empty($tindak_lanjut)) {
+                if ($tindak_lanjut === '') {
                     throw new Exception('Tindak Lanjut yang dilakukan wajib diisi.');
                 }
-                if (empty($tujuan_masalah)) {
+                if ($tujuan_masalah === '') {
                     throw new Exception('Tujuan / Masalah yang diselesaikan wajib diisi.');
                 }
 
@@ -27247,10 +27324,10 @@ public function updateStatusPerjanjianKinerja() {
                         ->get('lkpj_tinjut_rekomendasi_dprd')->row_array();
                 }
 
-                if (empty($rekomendasi) && $rekomendasi_id > 0) {
+                if ($rekomendasi === '' && $rekomendasi_id > 0) {
                     $masterRow = $this->db->where('id', $rekomendasi_id)->get('lkpj_rekomendasi_dprd_master')->row_array();
                     if ($masterRow) {
-                        $rekomendasi = $masterRow['rekomendasi'];
+                        $rekomendasi = $this->_sanitize_db_text($masterRow['rekomendasi']);
                     }
                 }
 
@@ -27261,10 +27338,11 @@ public function updateStatusPerjanjianKinerja() {
                         'tujuan_masalah' => $tujuan_masalah,
                         'updated_at' => date('Y-m-d H:i:s')
                     ];
-                    if (!empty($rekomendasi)) {
+                    if ($rekomendasi !== '') {
                         $saveData['rekomendasi'] = $rekomendasi;
                     }
-                    $this->db->where('id', $existing['id'])->update('lkpj_tinjut_rekomendasi_dprd', $saveData);
+                    $okUpd = $this->db->where('id', $existing['id'])->update('lkpj_tinjut_rekomendasi_dprd', $saveData);
+                    $checkDbError($okUpd);
                     $id = $existing['id'];
                     $msg = 'Tindak Lanjut Rekomendasi DPRD berhasil disimpan.';
                 } else {
@@ -27279,7 +27357,8 @@ public function updateStatusPerjanjianKinerja() {
                         'created_at' => date('Y-m-d H:i:s'),
                         'updated_at' => date('Y-m-d H:i:s')
                     ];
-                    $this->db->insert('lkpj_tinjut_rekomendasi_dprd', $saveData);
+                    $okIns = $this->db->insert('lkpj_tinjut_rekomendasi_dprd', $saveData);
+                    $checkDbError($okIns);
                     $id = $this->db->insert_id();
                     $msg = 'Tindak Lanjut Rekomendasi DPRD berhasil disimpan.';
                 }
@@ -27295,6 +27374,8 @@ public function updateStatusPerjanjianKinerja() {
             ]);
         } catch (Exception $e) {
             echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+        } finally {
+            $this->db->db_debug = $prevDbDebug;
         }
     }
 
@@ -27391,6 +27472,20 @@ public function updateStatusPerjanjianKinerja() {
         }
         if ($this->db->table_exists('lkpj_bab3_iku_perkembangan') && !$this->db->field_exists('iku_id', 'lkpj_bab3_iku_perkembangan')) {
             $this->db->query("ALTER TABLE `lkpj_bab3_iku_perkembangan` ADD COLUMN `iku_id` INT(11) DEFAULT NULL AFTER `tahun`");
+        }
+        if ($this->db->table_exists('lkpj_bab3_iku_perkembangan')) {
+            if (!$this->db->field_exists('input_apa', 'lkpj_bab3_iku_perkembangan')) {
+                $this->db->query("ALTER TABLE `lkpj_bab3_iku_perkembangan` ADD COLUMN `input_apa` TEXT DEFAULT NULL AFTER `narasi`");
+            }
+            if (!$this->db->field_exists('input_mengapa', 'lkpj_bab3_iku_perkembangan')) {
+                $this->db->query("ALTER TABLE `lkpj_bab3_iku_perkembangan` ADD COLUMN `input_mengapa` TEXT DEFAULT NULL AFTER `input_apa`");
+            }
+            if (!$this->db->field_exists('input_bagaimana', 'lkpj_bab3_iku_perkembangan')) {
+                $this->db->query("ALTER TABLE `lkpj_bab3_iku_perkembangan` ADD COLUMN `input_bagaimana` TEXT DEFAULT NULL AFTER `input_mengapa`");
+            }
+            if (!$this->db->field_exists('sumber_data', 'lkpj_bab3_iku_perkembangan')) {
+                $this->db->query("ALTER TABLE `lkpj_bab3_iku_perkembangan` ADD COLUMN `sumber_data` VARCHAR(255) DEFAULT NULL AFTER `input_bagaimana`");
+            }
         }
         if ($this->db->table_exists('lkpj_bab3_iku_capaian')) {
             if (!$this->db->field_exists('realisasi_2021', 'lkpj_bab3_iku_capaian')) {
@@ -27777,6 +27872,7 @@ public function updateStatusPerjanjianKinerja() {
             'ItemsPerkembangan' => $itemsPerkembangan,
             'ListMisi' => $listMisi,
             'ListTujuan' => $listTujuan,
+            'NarasiData' => $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, '3', '3.4A', 0),
             'ControllerName' => 'Instansi'
         ];
 
@@ -28059,6 +28155,23 @@ public function updateStatusPerjanjianKinerja() {
         echo json_encode(['status' => 'success', 'message' => 'Data Perkembangan IKU berhasil dihapus.']);
     }
 
+    private function _extract_apa_mengapa_bagaimana_post() {
+        $apa = trim((string)$this->input->post('apa', FALSE));
+        $mengapa = trim((string)$this->input->post('mengapa', FALSE));
+        $bagaimana = trim((string)$this->input->post('bagaimana', FALSE));
+        $sumberData = trim((string)$this->input->post('sumber_data', TRUE));
+        $manualText = trim((string)$this->input->post('manual_text', FALSE));
+
+        return [
+            'apa' => $apa,
+            'mengapa' => $mengapa,
+            'bagaimana' => $bagaimana,
+            'sumber_data' => $sumberData,
+            'manual_text' => $manualText,
+            'is_complete' => ($apa !== '' && $mengapa !== '' && $bagaimana !== '')
+        ];
+    }
+
     /**
      * AJAX: Generate Narasi Analisis Tren Indikator Perkembangan IKU dengan AI (Gemini)
      */
@@ -28072,8 +28185,17 @@ public function updateStatusPerjanjianKinerja() {
         $id = (int)$this->input->post('id', TRUE);
         $KodeWilayah = $this->input->post('kodewilayah', TRUE) ?: ($this->get_kode_wilayah() ?: '35.12');
         $tahun = (int)($this->input->post('tahun', TRUE) ?: 2025);
+        $inputs = $this->_extract_apa_mengapa_bagaimana_post();
 
-        // Ambil data indikator dari DB jika ID tersedia, atau dari POST
+        if (!$inputs['is_complete'] && empty($inputs['manual_text'])) {
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Silakan isi poin Apa (definisi indikator), Mengapa (alasan kenaikan/penurunan), dan Bagaimana (cara pencapaian) secara manual terlebih dahulu sebelum melakukan Generate AI.'
+            ]);
+            return;
+        }
+
+        // Ambil data indikator dari DB jika ID tersedia sebagai referensi konteks istilah
         $uraian = trim((string)$this->input->post('uraian_indikator', TRUE));
         $n21 = $this->input->post('nilai_2021', TRUE);
         $n22 = $this->input->post('nilai_2022', TRUE);
@@ -28095,96 +28217,58 @@ public function updateStatusPerjanjianKinerja() {
             }
         }
 
-        if (empty($uraian)) {
-            echo json_encode(['status' => 'error', 'message' => 'Uraian indikator belum diisi atau tidak ditemukan.']);
-            return;
-        }
-
-        $namaWilayah = 'Kabupaten Situbondo';
-        if (!empty($KodeWilayah)) {
-            $wil = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            if ($wil && !empty($wil['Nama'])) {
-                $namaFmt = preg_replace('/^KAB\.\s*/i', 'Kabupaten ', trim($wil['Nama']));
-                $namaFmt = preg_replace('/^KOTA\s*/i', 'Kota ', $namaFmt);
-                $namaFmt = preg_replace('/^PROV\.\s*/i', 'Provinsi ', $namaFmt);
-                $namaWilayah = ucwords(strtolower($namaFmt));
-            }
-        }
+        $namaWilayah = $this->format_wilayah_formal_name($KodeWilayah);
 
         $formatVal = function($v) {
             if ($v === null || $v === '' || $v === '-') return 'Data Belum Tersedia';
             $num = (float)$v;
-            return number_format($num, (strpos((string)$v, '.') !== false ? 2 : 2), ',', '.');
+            return number_format($num, 2, ',', '.');
         };
 
-        $str21 = $formatVal($n21);
-        $str22 = $formatVal($n22);
-        $str23 = $formatVal($n23);
-        $str24 = $formatVal($n24);
-        $str25 = $formatVal($n25);
+        $dataContext = '';
+        if (!empty($uraian)) {
+            $dataContext = "Indikator IKU: {$uraian} (Tahun LKPJ {$tahun})\n" .
+                           "Sumber Rujukan Resmi: Data RPJMD & Evaluasi IKU Pemerintah {$namaWilayah} Tahun {$tahun}\n" .
+                           "Capaian 2021-2025: 2021=" . $formatVal($n21) .
+                           ", 2022=" . $formatVal($n22) .
+                           ", 2023=" . $formatVal($n23) .
+                           ", 2024=" . $formatVal($n24) .
+                           ", 2025=" . $formatVal($n25);
+        }
 
-        $prompt = "Anda adalah Analis Kebijakan dan Pembangunan Daerah Senior untuk dokumen Laporan Keterangan Pertanggungjawaban (LKPJ) Pemerintah {$namaWilayah}.\n\n" .
-                  "Tugas Anda adalah melakukan ANALISIS MENDALAM dan evaluasi komprehensif terhadap tren perkembangan Indikator Kinerja Utama (IKU) makro daerah kurun waktu 2021 sampai 2025 berikut, BUKAN SEKADAR MEMBACA DERETAN ANGKA:\n\n" .
-                  "DATA INDIKATOR:\n" .
-                  "- Nama / Uraian Indikator: {$uraian}\n" .
-                  "- Wilayah: {$namaWilayah}\n" .
-                  "- Tahun Dokumen LKPJ: {$tahun}\n" .
-                  "- Rincian Capaian Tahunan:\n" .
-                  "  * Tahun 2021: {$str21}\n" .
-                  "  * Tahun 2022: {$str22}\n" .
-                  "  * Tahun 2023: {$str23}\n" .
-                  "  * Tahun 2024: {$str24}\n" .
-                  "  * Tahun 2025: {$str25}\n\n" .
-                  "PANDUAN & KETENTUAN PENULISAN (WAJIB DIPATUHI SECARA KETAT):\n" .
-                  "1. Struktur Narasi (Tepat 2 Paragraf Utuh & Komprehensif):\n" .
-                  "   - Paragraf 1: Uraikan dinamika tren pergerakan data dari tahun 2021 s.d. 2025 secara runtut, apakah mengalami tren peningkatan positif, stabilitas capaian, atau fluktuasi tertentu. Wajib mencantumkan nilai-nilai numerik kuncinya.\n" .
-                  "   - Paragraf 2: Uraikan interpretasi maknanya terhadap manfaat nyata bagi kesejahteraan masyarakat, efektivitas program pembangunan daerah, serta komitmen kebijakan Pemerintah Daerah untuk menjaga kesinambungan capaian tersebut ke depan.\n" .
-                  "2. Penulisan Angka Wajib Menggunakan Digit Numerik (DILARANG KERAS mengeja angka menjadi huruf):\n" .
-                  "   - Contoh: Tuliskan '71,00 poin', 'tahun 2021', '5,25%', 'Rp 2,5 miliar', BUKAN 'tujuh puluh satu'.\n" .
-                  "3. Bahasa Formal, Lugas, Positif, & Mengalir Enak Dibaca:\n" .
-                  "   - Gunakan tata bahasa Indonesia resmi yang komunikatif untuk laporan kedinasan LKPJ.\n" .
-                  "   - DILARANG KERAS mencantumkan frasa sanjungan klise kepada kepala daerah (seperti 'di bawah kepemimpinan Bupati yang visioner', 'Bupati yang penuh dedikasi'). Gunakan sebutan '{$namaWilayah}' atau 'Pemerintah Daerah'.\n" .
-                  "4. Format Bersih & Siap Cetak:\n" .
-                  "   - DILARANG KERAS menggunakan simbol markdown seperti tanda bintang (*, **), tanda pagar (#), backtick (`), atau penomoran/bullet points. Berikan teks narasi mengalir langsung dalam bentuk paragraf-paragraf rapi.";
+        $res = $this->paraphrase_elkpj_narasi(
+            $inputs,
+            'BAB 3.4 Bagian A (Capaian & Perkembangan IKU)' . (!empty($uraian) ? " - {$uraian}" : ''),
+            $namaWilayah,
+            $dataContext,
+            ['tahun' => $tahun, 'mode_analisis' => 'komprehensif']
+        );
 
-        $callResult = $this->call_gemini_api($prompt);
-        if ($callResult['status'] !== 'success') {
-            echo json_encode(['status' => 'error', 'message' => $callResult['message']]);
+        if ($res['status'] !== 'success') {
+            echo json_encode(['status' => 'error', 'message' => $res['message']]);
             return;
         }
 
-        $narasiText = $callResult['text'];
-
-        // Pembersihan tanda markdown
-        $narasiText = preg_replace('/[*#`]/', '', $narasiText);
-        $narasiText = preg_replace('/^[ \t]*[-+]\s+/m', '', $narasiText);
-
-        // Filter sanitasi sanjungan klise
-        $klisePatterns = [
-            '/(?:Pemerintah\s+Kabupaten\s+[A-Za-z\s]+|Pemerintah\s+Daerah)\s+di\s+bawah\s+kepemimpinan\s+Bupati(?:\s+yang\s+penuh\s+dedikasi|\s+yang\s+[a-zA-Z]+)?/i' => $namaWilayah,
-            '/\bdi\s+bawah\s+kepemimpinan\s+Bupati(?:\s+yang\s+penuh\s+dedikasi|\s+yang\s+[a-zA-Z]+)?\s*,?\s*/i' => '',
-            '/\bBupati\s+yang\s+penuh\s+dedikasi\b/i' => 'Pemerintah Daerah',
-            '/\bkepemimpinan\s+Bupati\s+yang\s+penuh\s+dedikasi\b/i' => 'Pemerintah Daerah',
-            '/\bpenuh\s+dedikasi\b/i' => 'berkelanjutan'
-        ];
-        foreach ($klisePatterns as $pattern => $replacement) {
-            $narasiText = preg_replace($pattern, $replacement, $narasiText);
-        }
-        $narasiText = preg_replace('/[ ]{2,}/', ' ', $narasiText);
-        $narasiText = trim($narasiText);
-
-        // Jika ID indikator valid, simpan narasi langsung ke database
-        if ($id > 0) {
-            $this->db->where('id', $id)->where('kodewilayah', $KodeWilayah)->update('lkpj_bab3_iku_perkembangan', [
-                'narasi'     => $narasiText,
+        if ($id > 0 && $this->can_crud_lkpj_for_wilayah($KodeWilayah)) {
+            $this->ensure_bab3_4a_tables_exist($KodeWilayah, $tahun);
+            $upd = [
+                'narasi' => $res['paraphrase'],
                 'updated_at' => date('Y-m-d H:i:s')
-            ]);
+            ];
+            if ($inputs['is_complete']) {
+                $upd['input_apa'] = $inputs['apa'];
+                $upd['input_mengapa'] = $inputs['mengapa'];
+                $upd['input_bagaimana'] = $inputs['bagaimana'];
+                $upd['sumber_data'] = $inputs['sumber_data'];
+            }
+            $this->db->where('id', $id)->where('kodewilayah', $KodeWilayah)->update('lkpj_bab3_iku_perkembangan', $upd);
         }
 
         echo json_encode([
-            'status' => 'success',
-            'id'     => $id,
-            'narasi' => $narasiText
+            'status'     => 'success',
+            'id'         => $id,
+            'narasi'     => $res['paraphrase'],
+            'paraphrase' => $res['paraphrase']
         ]);
     }
 
@@ -28218,10 +28302,17 @@ public function updateStatusPerjanjianKinerja() {
             return;
         }
 
-        $this->db->where('id', $id)->where('kodewilayah', $KodeWilayah)->update('lkpj_bab3_iku_perkembangan', [
+        $this->ensure_bab3_4a_tables_exist($KodeWilayah, (int)$row['tahun']);
+        $updateData = [
             'narasi'     => $narasi,
             'updated_at' => date('Y-m-d H:i:s')
-        ]);
+        ];
+        if ($this->input->post('apa') !== null) $updateData['input_apa'] = trim((string)$this->input->post('apa', FALSE));
+        if ($this->input->post('mengapa') !== null) $updateData['input_mengapa'] = trim((string)$this->input->post('mengapa', FALSE));
+        if ($this->input->post('bagaimana') !== null) $updateData['input_bagaimana'] = trim((string)$this->input->post('bagaimana', FALSE));
+        if ($this->input->post('sumber_data') !== null) $updateData['sumber_data'] = trim((string)$this->input->post('sumber_data', TRUE));
+
+        $this->db->where('id', $id)->where('kodewilayah', $KodeWilayah)->update('lkpj_bab3_iku_perkembangan', $updateData);
 
         echo json_encode([
             'status'  => 'success',
@@ -28303,6 +28394,18 @@ public function updateStatusPerjanjianKinerja() {
         }
         if (!in_array('pd_penanggung_jawab', $perkCols)) {
             $this->db->query("ALTER TABLE `lkpj_bab3_ikd_perkembangan` ADD COLUMN `pd_penanggung_jawab` TEXT NULL DEFAULT NULL AFTER `id_instansi`");
+        }
+        if (!in_array('input_apa', $perkCols)) {
+            $this->db->query("ALTER TABLE `lkpj_bab3_ikd_perkembangan` ADD COLUMN `input_apa` TEXT NULL DEFAULT NULL AFTER `narasi`");
+        }
+        if (!in_array('input_mengapa', $perkCols)) {
+            $this->db->query("ALTER TABLE `lkpj_bab3_ikd_perkembangan` ADD COLUMN `input_mengapa` TEXT NULL DEFAULT NULL AFTER `input_apa`");
+        }
+        if (!in_array('input_bagaimana', $perkCols)) {
+            $this->db->query("ALTER TABLE `lkpj_bab3_ikd_perkembangan` ADD COLUMN `input_bagaimana` TEXT NULL DEFAULT NULL AFTER `input_mengapa`");
+        }
+        if (!in_array('sumber_data', $perkCols)) {
+            $this->db->query("ALTER TABLE `lkpj_bab3_ikd_perkembangan` ADD COLUMN `sumber_data` VARCHAR(255) NULL DEFAULT NULL AFTER `input_bagaimana`");
         }
 
         // Pastikan tabel master ikd memiliki kolom urutan dan id_instansi jika belum ada di database hosting
@@ -28628,6 +28731,7 @@ public function updateStatusPerjanjianKinerja() {
             'CapaianByAspek' => $syncData['capaianByAspek'],
             'PerkembanganByAspek' => $syncData['perkembanganByAspek'],
             'AspekCounts' => $syncData['aspekCounts'],
+            'NarasiData' => $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, '3', '3.4B', 0),
             'ControllerName' => 'Instansi'
         ];
 
@@ -28648,6 +28752,15 @@ public function updateStatusPerjanjianKinerja() {
         $id = (int)$this->input->post('id', TRUE);
         $KodeWilayah = $this->input->post('kodewilayah', TRUE) ?: ($this->get_kode_wilayah() ?: '35.12');
         $tahun = (int)($this->input->post('tahun', TRUE) ?: 2025);
+        $inputs = $this->_extract_apa_mengapa_bagaimana_post();
+
+        if (!$inputs['is_complete'] && empty($inputs['manual_text'])) {
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Silakan isi poin Apa (definisi indikator), Mengapa (alasan kenaikan/penurunan), dan Bagaimana (cara pencapaian) secara manual terlebih dahulu sebelum melakukan Generate AI.'
+            ]);
+            return;
+        }
 
         $uraian = trim((string)$this->input->post('uraian_indikator', TRUE));
         $aspek = trim((string)$this->input->post('aspek', TRUE));
@@ -28656,6 +28769,8 @@ public function updateStatusPerjanjianKinerja() {
         $n23 = $this->input->post('nilai_2023', TRUE);
         $n24 = $this->input->post('nilai_2024', TRUE);
         $n25 = $this->input->post('nilai_2025', TRUE);
+        $pdPenanggungJawab = '';
+        $satuan = '';
 
         if ($id > 0) {
             $row = $this->db->where('id', $id)->where('deleted_at IS NULL')->get('lkpj_bab3_ikd_perkembangan')->row_array();
@@ -28667,26 +28782,14 @@ public function updateStatusPerjanjianKinerja() {
                 if ($n23 === null || $n23 === '') $n23 = $row['nilai_2023'];
                 if ($n24 === null || $n24 === '') $n24 = $row['nilai_2024'];
                 if ($n25 === null || $n25 === '') $n25 = $row['nilai_2025'];
+                $pdPenanggungJawab = trim((string)($row['pd_penanggung_jawab'] ?? ''));
+                $satuan = trim((string)($row['satuan'] ?? ''));
                 if (!empty($row['kodewilayah'])) $KodeWilayah = $row['kodewilayah'];
                 if (!empty($row['tahun'])) $tahun = (int)$row['tahun'];
             }
         }
 
-        if (empty($uraian)) {
-            echo json_encode(['status' => 'error', 'message' => 'Uraian indikator IKD belum diisi atau tidak ditemukan.']);
-            return;
-        }
-
-        $namaWilayah = 'Kabupaten Situbondo';
-        if (!empty($KodeWilayah)) {
-            $wil = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            if ($wil && !empty($wil['Nama'])) {
-                $namaFmt = preg_replace('/^KAB\.\s*/i', 'Kabupaten ', trim($wil['Nama']));
-                $namaFmt = preg_replace('/^KOTA\s*/i', 'Kota ', $namaFmt);
-                $namaFmt = preg_replace('/^PROV\.\s*/i', 'Provinsi ', $namaFmt);
-                $namaWilayah = ucwords(strtolower($namaFmt));
-            }
-        }
+        $namaWilayah = $this->format_wilayah_formal_name($KodeWilayah);
 
         $aspekNama = 'Daya Saing Daerah';
         if ($aspek === 'geografi') $aspekNama = 'Geografi dan Demografi';
@@ -28694,76 +28797,54 @@ public function updateStatusPerjanjianKinerja() {
         elseif ($aspek === 'pelayanan') $aspekNama = 'Pelayanan Umum';
 
         $formatVal = function($v) {
-            if ($v === null || $v === '' || $v === '-') return 'Data Belum Tersedia / Menunggu Rilis';
+            if ($v === null || $v === '' || $v === '-') return 'Data Belum Tersedia';
             return trim((string)$v);
         };
 
-        $str21 = $formatVal($n21);
-        $str22 = $formatVal($n22);
-        $str23 = $formatVal($n23);
-        $str24 = $formatVal($n24);
-        $str25 = $formatVal($n25);
+        $dataContext = '';
+        if (!empty($uraian)) {
+            $dataContext = "Aspek {$aspekNama} | Indikator IKD: {$uraian}" . ($satuan ? " (Satuan: {$satuan})" : '') . " (Tahun LKPJ {$tahun})\n" .
+                           "Sumber Rujukan Resmi: " . ($pdPenanggungJawab !== '' ? "{$pdPenanggungJawab} / " : '') . "Data Evaluasi IKD Pemerintah {$namaWilayah} Tahun {$tahun}\n" .
+                           "Capaian 2021-2025: 2021=" . $formatVal($n21) .
+                           ", 2022=" . $formatVal($n22) .
+                           ", 2023=" . $formatVal($n23) .
+                           ", 2024=" . $formatVal($n24) .
+                           ", 2025=" . $formatVal($n25);
+        }
 
-        $prompt = "Anda adalah Analis Kebijakan dan Pembangunan Daerah Senior untuk dokumen Laporan Keterangan Pertanggungjawaban (LKPJ) Pemerintah {$namaWilayah}.\n\n" .
-                  "Tugas Anda adalah melakukan ANALISIS MENDALAM dan evaluasi komprehensif terhadap tren perkembangan Indikator Kinerja Daerah (IKD) pada Aspek {$aspekNama} kurun waktu 2021 sampai 2025 berikut, BUKAN SEKADAR MEMBACA DERETAN ANGKA:\n\n" .
-                  "DATA INDIKATOR:\n" .
-                  "- Aspek: Aspek {$aspekNama}\n" .
-                  "- Nama / Uraian Indikator: {$uraian}\n" .
-                  "- Wilayah: {$namaWilayah}\n" .
-                  "- Tahun Dokumen LKPJ: {$tahun}\n" .
-                  "- Rincian Capaian Tahunan:\n" .
-                  "  * Tahun 2021: {$str21}\n" .
-                  "  * Tahun 2022: {$str22}\n" .
-                  "  * Tahun 2023: {$str23}\n" .
-                  "  * Tahun 2024: {$str24}\n" .
-                  "  * Tahun 2025: {$str25}\n\n" .
-                  "PANDUAN & KETENTUAN PENULISAN (WAJIB DIPATUHI SECARA KETAT):\n" .
-                  "1. Struktur Narasi (Tepat 2 Paragraf Utuh & Komprehensif):\n" .
-                  "   - Paragraf 1: Paparkan secara runtut dinamika tren pergerakan data indikator dari tahun 2021 sampai dengan 2025 (peningkatan, stabilitas, atau fluktuasi). Wajib menuliskan angka dan satuan nilai kuncinya.\n" .
-                  "   - Paragraf 2: Jelaskan implikasi hasil capaian tersebut terhadap pembangunan daerah, manfaat langsung yang dirasakan masyarakat, serta komitmen keberlanjutan program oleh Pemerintah Daerah ke depan.\n" .
-                  "2. Penulisan Angka Wajib Menggunakan Digit Numerik (DILARANG KERAS mengeja angka menjadi kata huruf):\n" .
-                  "   - Contoh: Tulis '80,47 poin', 'tahun 2021', '100,18%', BUKAN 'delapan puluh koma empat tujuh'.\n" .
-                  "3. Bahasa Resmi Kedinasan, Lugas, Positif, & Mengalir Bebas Hambatan:\n" .
-                  "   - DILARANG KERAS mencantumkan sanjungan klise kepada kepala daerah (seperti 'Bupati yang visioner'). Gunakan sebutan '{$namaWilayah}' atau 'Pemerintah Daerah'.\n" .
-                  "4. Format Siap Cetak:\n" .
-                  "   - DILARANG menggunakan markdown (*, **, #, `) atau bullet points. Berikan teks narasi mengalir langsung dalam bentuk paragraf bersih.";
+        $res = $this->paraphrase_elkpj_narasi(
+            $inputs,
+            "BAB 3.4 Bagian B (Capaian & Perkembangan IKD - Aspek {$aspekNama})" . (!empty($uraian) ? " - {$uraian}" : ''),
+            $namaWilayah,
+            $dataContext,
+            ['tahun' => $tahun, 'mode_analisis' => 'komprehensif']
+        );
 
-        $callResult = $this->call_gemini_api($prompt);
-        if ($callResult['status'] !== 'success') {
-            echo json_encode(['status' => 'error', 'message' => $callResult['message']]);
+        if ($res['status'] !== 'success') {
+            echo json_encode(['status' => 'error', 'message' => $res['message']]);
             return;
         }
 
-        $narasiText = $callResult['text'];
-
-        // Bersihkan tanda markdown
-        $narasiText = preg_replace('/[*#`]/', '', $narasiText);
-        $narasiText = preg_replace('/^[ \t]*[-+]\s+/m', '', $narasiText);
-
-        // Filter klise
-        $klisePatterns = [
-            '/\bdi\s+bawah\s+kepemimpinan\s+Bupati\b/i' => 'oleh Pemerintah Daerah',
-            '/\bBupati\s+yang\s+visioner\b/i' => 'Pemerintah Daerah',
-            '/\bBupati\s+yang\s+penuh\s+dedikasi\b/i' => 'Pemerintah Daerah',
-            '/\bpenuh\s+dedikasi\b/i' => 'berkelanjutan'
-        ];
-        foreach ($klisePatterns as $pattern => $replacement) {
-            $narasiText = preg_replace($pattern, $replacement, $narasiText);
-        }
-        $narasiText = preg_replace('/[ ]{2,}/', ' ', $narasiText);
-        $narasiText = trim($narasiText);
-
-        if ($id > 0) {
-            $this->db->where('id', $id)->where('kodewilayah', $KodeWilayah)->update('lkpj_bab3_ikd_perkembangan', [
-                'narasi'     => $narasiText,
+        if ($id > 0 && $this->can_crud_lkpj_for_wilayah($KodeWilayah)) {
+            $this->ensure_bab3_4b_tables_exist($KodeWilayah, $tahun);
+            $upd = [
+                'narasi' => $res['paraphrase'],
                 'updated_at' => date('Y-m-d H:i:s')
-            ]);
+            ];
+            if ($inputs['is_complete']) {
+                $upd['input_apa'] = $inputs['apa'];
+                $upd['input_mengapa'] = $inputs['mengapa'];
+                $upd['input_bagaimana'] = $inputs['bagaimana'];
+                $upd['sumber_data'] = $inputs['sumber_data'];
+            }
+            $this->db->where('id', $id)->where('kodewilayah', $KodeWilayah)->update('lkpj_bab3_ikd_perkembangan', $upd);
         }
 
         echo json_encode([
-            'status' => 'success',
-            'id'     => $id,
-            'narasi' => $narasiText
+            'status'     => 'success',
+            'id'         => $id,
+            'narasi'     => $res['paraphrase'],
+            'paraphrase' => $res['paraphrase']
         ]);
     }
 
@@ -28797,10 +28878,17 @@ public function updateStatusPerjanjianKinerja() {
             return;
         }
 
-        $this->db->where('id', $id)->where('kodewilayah', $KodeWilayah)->update('lkpj_bab3_ikd_perkembangan', [
+        $this->ensure_bab3_4b_tables_exist($KodeWilayah, (int)$row['tahun']);
+        $updateData = [
             'narasi'     => $narasi,
             'updated_at' => date('Y-m-d H:i:s')
-        ]);
+        ];
+        if ($this->input->post('apa') !== null) $updateData['input_apa'] = trim((string)$this->input->post('apa', FALSE));
+        if ($this->input->post('mengapa') !== null) $updateData['input_mengapa'] = trim((string)$this->input->post('mengapa', FALSE));
+        if ($this->input->post('bagaimana') !== null) $updateData['input_bagaimana'] = trim((string)$this->input->post('bagaimana', FALSE));
+        if ($this->input->post('sumber_data') !== null) $updateData['sumber_data'] = trim((string)$this->input->post('sumber_data', TRUE));
+
+        $this->db->where('id', $id)->where('kodewilayah', $KodeWilayah)->update('lkpj_bab3_ikd_perkembangan', $updateData);
 
         echo json_encode([
             'status'  => 'success',
@@ -29235,6 +29323,8 @@ public function updateStatusPerjanjianKinerja() {
             'provinsi' => $totalProvinsi,
             'total_opd' => count($opdSet)
         ];
+        $Data['CanCrud'] = $this->can_crud_lkpj_for_wilayah($KodeWilayah);
+        $Data['NarasiData'] = $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, '3', '3.5', (int)$filter_instansi);
 
         $this->load->view('Daerah/header', $Header);
         $this->load->view('Daerah/BAB3_5', $Data);
@@ -29626,6 +29716,8 @@ public function updateStatusPerjanjianKinerja() {
         } else {
             $Data['Items'] = $this->db->order_by('id', 'ASC')->get('lkpj_tugas_pembantuan')->result_array();
         }
+        $Data['CanCrud'] = $this->can_crud_lkpj_for_wilayah($KodeWilayah);
+        $Data['NarasiData'] = $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, '4', '4.1', $activeInstansi);
 
         $this->load->view('Daerah/header', $Header);
         $this->load->view('Daerah/CapaianKinerjaPelaksanaanTugasPembantuan', $Data);
@@ -41617,13 +41709,9 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         }
 
         // Ambil narasi tabel jika ada
-        $narasiRow = $this->db->where([
-            'kodewilayah' => $KodeWilayah,
-            'tahun' => $tahun,
-            'bab' => '1',
-            'tabel' => $active_tabel
-        ])->get('lkpj_narasi')->row_array();
-        $Data['NarasiTabel'] = $narasiRow ? $narasiRow['narasi'] : '';
+        $narasiRow = $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, '1', $active_tabel, 0);
+        $Data['NarasiData'] = $narasiRow;
+        $Data['NarasiTabel'] = $narasiRow['narasi'];
 
         $this->load->view('Daerah/header', $Header);
         $this->load->view('Daerah/BAB1', $Data);
@@ -45353,13 +45441,9 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         }
 
         // Ambil narasi tabel jika ada
-        $narasiRow = $this->db->where([
-            'kodewilayah' => $KodeWilayah,
-            'tahun' => $tahun,
-            'bab' => '2',
-            'tabel' => $active_tabel
-        ])->get('lkpj_narasi')->row_array();
-        $Data['NarasiTabel'] = $narasiRow ? $narasiRow['narasi'] : '';
+        $narasiRow = $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, '2', $active_tabel, 0);
+        $Data['NarasiData'] = $narasiRow;
+        $Data['NarasiTabel'] = $narasiRow['narasi'];
 
         $this->load->view('Daerah/header', $Header);
         $this->load->view('Daerah/BAB2', $Data);
@@ -45822,142 +45906,83 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         }
         header('Content-Type: application/json');
 
-        $bab = $this->input->post('bab', TRUE) ?: '1';
-        $tabel = $this->input->post('tabel', TRUE) ?: '1.1';
+        $bab = trim((string)($this->input->post('bab', TRUE) ?: '1'));
+        $tabel = trim((string)($this->input->post('tabel', TRUE) ?: '1.1'));
         $tahun = (int)($this->input->post('tahun', TRUE) ?: (isset($_SESSION['Tahun']) ? $_SESSION['Tahun'] : 2026));
-        $mode_analisis = $this->input->post('mode_analisis', TRUE) ?: 'komprehensif';
-        $custom_prompt = trim((string)$this->input->post('custom_prompt', TRUE));
-        $KodeWilayah = $this->get_kode_wilayah();
+        $instansi_id = (int)($this->input->post('instansi_id', TRUE) ?: 0);
+        $modeAnalisis = trim((string)($this->input->post('mode_analisis', TRUE) ?: 'komprehensif'));
+        $customPrompt = trim((string)$this->input->post('custom_prompt', FALSE));
+        $inputs = $this->_extract_apa_mengapa_bagaimana_post();
 
-        // Ambil nama wilayah
-        $namaWilayah = 'Kabupaten Situbondo';
-        if (!empty($KodeWilayah)) {
-            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
-            if ($wilayah && !empty($wilayah['Nama'])) {
-                $namaFmt = preg_replace('/^KAB\.\s*/i', 'Kabupaten ', trim($wilayah['Nama']));
-                $namaFmt = preg_replace('/^KOTA\s*/i', 'Kota ', $namaFmt);
-                $namaFmt = preg_replace('/^PROV\.\s*/i', 'Provinsi ', $namaFmt);
-                $namaWilayah = ucwords(strtolower($namaFmt));
-            }
+        $KodeWilayah = $this->get_kode_wilayah() ?: ($this->input->post('kodewilayah', TRUE) ?: '35.12');
+
+        if (!$inputs['is_complete'] && empty($inputs['manual_text'])) {
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Silakan isi poin Apa, Mengapa, dan Bagaimana secara manual terlebih dahulu sebelum melakukan Generate AI.'
+            ]);
+            return;
         }
 
-        // Bangun konteks data empiris dan panduan analisis spesifik per tabel
+        $namaWilayah = $this->format_wilayah_formal_name($KodeWilayah);
+
+        // Ambil konteks data tabel secara opsional hanya sebagai rujukan istilah/konteks & sumber data
         if ($bab === '2') {
             $contextData = $this->build_bab2_tabel_context($tabel, $KodeWilayah, $tahun, $namaWilayah);
+        } elseif ($bab === '3') {
+            $contextData = $this->build_bab3_tabel_context($tabel, $KodeWilayah, $tahun, $namaWilayah, $instansi_id);
+        } elseif ($bab === '4') {
+            $contextData = $this->build_bab4_tabel_context($tabel, $KodeWilayah, $tahun, $namaWilayah, $instansi_id);
         } else {
             $contextData = $this->build_bab1_tabel_context($tabel, $KodeWilayah, $tahun, $namaWilayah);
         }
-        if (!$contextData || empty($contextData['dataContext'])) {
-            echo json_encode(['status' => 'error', 'message' => 'Data untuk Tabel ' . $tabel . ' belum terisi atau kosong pada tahun dan wilayah ini.']);
-            return;
-        }
-        $dataContext = $contextData['dataContext'];
-        $panduanKhusus = $contextData['panduanKhusus'];
+        $dataContext = ($contextData && !empty($contextData['dataContext'])) ? $contextData['dataContext'] : '';
 
-        // Panduan fokus analitis sesuai opsi mode yang dipilih pengguna
-        $modeGuidance = '';
-        switch ($mode_analisis) {
-            case 'evaluasi_kinerja':
-                $modeGuidance = "FOKUS ANALISIS TERPILIH: EVALUASI CAPAIAN, KESENJANGAN & IDENTIFIKASI DEVIASI (GAP ANALYSIS)\n" .
-                                "- Evaluasi secara tajam dan terukur kesenjangan/disparitas capaian data antar indikator, antar wilayah (kecamatan), atau antar komponen.\n" .
-                                "- Soroti area atau komponen dengan performa terendah dan tertinggi, bandingkan terhadap target atau standar ideal, serta bedah akar masalah (bottleneck) di lapangan.\n" .
-                                "- Rumuskan langkah-langkah korektif dan mitigasi taktis yang harus diambil oleh Pemerintah Daerah.";
-                break;
-            case 'efisiensi_anggaran':
-                $modeGuidance = "FOKUS ANALISIS TERPILIH: EFISIENSI, EFEKTIVITAS & DAMPAK KESEJAHTERAAN PUBLIK\n" .
-                                "- Analisis rasio efisiensi pemanfaatan sumber daya daerah, sarana prasarana, atau alokasi pendanaan terhadap output hasil yang dirasakan masyarakat (value for money).\n" .
-                                "- Hubungkan data empiris dengan kemanfaatannya terhadap kemudahan akses layanan masyarakat, penyerapan tenaga kerja, dan pemerataan kesejahteraan warga.\n" .
-                                "- Berikan rekomendasi konkret untuk optimalisasi efisiensi belanja dan peningkatan produktivitas sumber daya daerah ke depan.";
-                break;
-            case 'eksekutif':
-                $modeGuidance = "FOKUS ANALISIS TERPILIH: RINGKASAN EKSEKUTIF PIMPINAN DAERAH (BUPATI & DPRD)\n" .
-                                "- Sajikan intisari narasi dalam perspektif pengambil keputusan tingkat pimpinan secara padat, tajam, dan langsung ke substansi pokok.\n" .
-                                "- Soroti angka-angka kunci penentu, evaluasi implikasi strategis, pemetaan risiko masa depan, serta rekomendasi intervensi kebijakan prioritas yang perlu segera diputuskan.";
-                break;
-            case 'komprehensif':
-            default:
-                $modeGuidance = "FOKUS ANALISIS TERPILIH: KOMPREHENSIF & REKOMENDASI KEBIJAKAN STRATEGIS\n" .
-                                "- Lakukan telaah menyeluruh: interpretasikan pola data empiris, analisis perbandingan relatif antar kategori/wilayah, serta faktor pendorong capaian tersebut.\n" .
-                                "- Hubungkan capaian dengan target pembangunan daerah serta rumuskan rekomendasi kebijakan strategis yang solutif, terencana, dan berkelanjutan untuk naskah LKPJ.";
-                break;
-        }
+        $res = $this->paraphrase_elkpj_narasi(
+            $inputs,
+            "BAB {$bab} Bagian/Tabel {$tabel} (Tahun {$tahun})",
+            $namaWilayah,
+            $dataContext,
+            [
+                'tahun' => $tahun,
+                'mode_analisis' => $modeAnalisis,
+                'custom_prompt' => $customPrompt
+            ]
+        );
 
-        // Integrasi instruksi kustom pengguna jika diisi
-        $userCustomGuidance = '';
-        if (!empty($custom_prompt)) {
-            $userCustomGuidance = "\nINSTRUKSI KHUSUS PENGGUNA TERHADAP DATA INI (PRIORITAS UTAMA):\n" .
-                                  "Pengguna memberikan instruksi dan fokus analitis khusus berikut:\n" .
-                                  "\"" . $custom_prompt . "\"\n" .
-                                  "Wajib integrasikan instruksi ini secara mendalam dan utamakan poin-poin yang diminta tersebut ke dalam analisis data.\n";
-        }
-
-        $prompt = "Anda adalah Analis Data Kebijakan dan Perencanaan Pembangunan Daerah Senior untuk penyusunan naskah resmi Laporan Keterangan Pertanggungjawaban (LKPJ) Pemerintah {$namaWilayah}.\n\n" .
-                  "Tugas utama Anda adalah melakukan ANALISIS MENDALAM terhadap data empiris berikut, BUKAN SEKADAR MEMBACA ATAU MENULIS ULANG DERETAN TABEL ANGKA. Anda harus membedah makna data, menganalisis pola, membandingkan disparitas antar indikator/wilayah, mengidentifikasi faktor penyebab/pendorong, dan merumuskan rekomendasi kebijakan strategis bagi Pemerintah Daerah.\n\n" .
-                  "DATA EMPIRIS:\n" .
-                  $dataContext . "\n\n" .
-                  $modeGuidance . "\n" .
-                  $userCustomGuidance . "\n" .
-                  "PANDUAN & KETENTUAN PENULISAN WAJIB (DIPATUHI SECARA KETAT):\n" .
-                  "1. Analisis Kritis Berbasis Data (Bukan Sekadar Mengulang Baris Tabel):\n" .
-                  "   - DILARANG HANYA mengulang atau menyebutkan daftar angka baris per baris secara pasif.\n" .
-                  "   - Lakukan analisis komparatif, telaah proporsi, disparitas (kesenjangan tertinggi vs terendah), pola konsentrasi spasial/kategori, serta implikasi sosial, ekonomi, dan tata kelola pemerintahan.\n" .
-                  "   - Uraikan faktor penyebab atau pendorong di balik fakta data tersebut serta dampaknya terhadap efektivitas pelayanan publik dan kesejahteraan warga.\n" .
-                  "   - Sertakan rekomendasi arah kebijakan atau solusi konkret yang terukur untuk perbaikan dan keberlanjutan program pembangunan daerah.\n" .
-                  "2. Gaya Bahasa Kedinasan LKPJ yang Lugas, Netral & Positif (HINDARI Pujian Personal):\n" .
-                  "   - Buat narasi kedinasan resmi, wajar, objektif, dan profesional berdasarkan fakta data capaian pembangunan.\n" .
-                  "   - DILARANG KERAS mencantumkan frasa sanjungan atau klise seperti 'di bawah kepemimpinan Bupati yang penuh dedikasi', 'di bawah kepemimpinan Bupati...', 'kepemimpinan Bupati yang visioner', 'kepemimpinan yang penuh dedikasi', atau kalimat pujian berlebihan sejenisnya.\n" .
-                  "   - Gunakan sebutan subjek resmi, yaitu '" . $namaWilayah . "' atau 'Pemerintah Daerah'.\n" .
-                  "   - Nuansa positif dibangun melalui fakta keberhasilan program, kelancaran pelayanan masyarakat, dan kemanfaatan nyata bagi warga, BUKAN melalui pujian personal kepada kepala daerah.\n" .
-                  "3. Penulisan Angka Wajib Menggunakan Angka/Digit Numerik (DILARANG Mengeja Angka Menjadi Kata):\n" .
-                  "   - Seluruh kuantitas, jumlah, nominal anggaran, persentase, luas, perbandingan, maupun tahun WAJIB DITAMPILKAN DALAM BENTUK ANGKA/DIGIT NUMERIK (contoh: '17 kecamatan', '136 desa', '95,4%', 'Rp 2.500.000.000', '3.500 Ha', '1.250 orang', 'tahun 2025').\n" .
-                  "   - DILARANG KERAS mengeja angka menjadi deretan kata huruf (misalnya: JANGAN tulis 'tujuh belas kecamatan', JANGAN tulis 'sembilan puluh lima koma empat persen', JANGAN tulis 'dua miliar rupiah'). Seluruh data kuantitatif wajib tampil sebagai angka numerik agar praktis, jelas, dan mudah dibaca.\n" .
-                  "4. Bahasa Lugas, Padat, & Bermakna:\n" .
-                  "   - Gunakan tata bahasa Indonesia yang baik, lugas, mengalir enak dibaca, dan bermutu tinggi.\n" .
-                  "   - Jika mencantumkan istilah teknis atau anggaran, langsung jelaskan implikasinya bagi pelayanan masyarakat.\n" .
-                  "   - Panduan spesifik tabel:\n" .
-                  "   - " . $panduanKhusus . "\n" .
-                  "5. Struktur & Kedalaman Narasi:\n" .
-                  "   - Wajib menyusun narasi MINIMAL 2 HINGGA 3 PARAGRAF UTUH yang komprehensif, padat analisis, dan berbobot.\n" .
-                  "   - Dilarang keras hanya menghasilkan 1 paragraf singkat atau sekadar rangkuman superfisial.\n" .
-                  "   - Paragraf 1: Analisis dinamika struktur data, perbandingan komparatif, dan telaah disparitas atau capaian krusial.\n" .
-                  "   - Paragraf 2: Diagnosis faktor penyebab/pendorong, evaluasi efektivitas, dan dampaknya terhadap tata kelola dan masyarakat.\n" .
-                  "   - Paragraf 3 (atau penutup Paragraf 2): Rekomendasi kebijakan strategis dan langkah tindak lanjut Pemerintah Daerah ke depan.\n" .
-                  "6. Format Penulisan Bersih & Siap Cetak:\n" .
-                  "   - Berikan teks narasi mengalir langsung dalam bentuk paragraf-paragraf yang rapi dan siap dicetak ke dalam laporan resmi LKPJ.\n" .
-                  "   - DILARANG KERAS menggunakan simbol markdown seperti tanda bintang (*, **), tanda pagar (#), backtick (`), atau bullet points/penomoran. Gunakan tanda baca standar Bahasa Indonesia.";
-
-        $callResult = $this->call_gemini_api($prompt);
-        if ($callResult['status'] !== 'success') {
-            echo json_encode(['status' => 'error', 'message' => $callResult['message']]);
+        if ($res['status'] !== 'success') {
+            echo json_encode(['status' => 'error', 'message' => $res['message']]);
             return;
         }
 
-        $narasiText = $callResult['text'];
+        echo json_encode([
+            'status'     => 'success',
+            'narasi'     => $res['paraphrase'],
+            'paraphrase' => $res['paraphrase']
+        ]);
+    }
 
-        // Bersihkan simbol markdown agar teks siap cetak secara murni
-        $narasiText = preg_replace('/[*#`]/', '', $narasiText);
-        $narasiText = preg_replace('/^[ \t]*[-+]\s+/m', '', $narasiText);
-
-        // Filter sanitasi untuk memastikan tidak ada frasa klise/sanjungan berlebihan yang tersisa
-        $klisePatterns = [
-            '/(?:Pemerintah\s+Kabupaten\s+[A-Za-z\s]+|Pemerintah\s+Daerah)\s+di\s+bawah\s+kepemimpinan\s+Bupati(?:\s+yang\s+penuh\s+dedikasi|\s+yang\s+[a-zA-Z]+)?/i' => $namaWilayah,
-            '/\bdi\s+bawah\s+kepemimpinan\s+Bupati(?:\s+yang\s+penuh\s+dedikasi|\s+yang\s+[a-zA-Z]+)?\s*,?\s*/i' => '',
-            '/\bBupati\s+yang\s+penuh\s+dedikasi\b/i' => 'Pemerintah Daerah',
-            '/\bkepemimpinan\s+Bupati\s+yang\s+penuh\s+dedikasi\b/i' => 'Pemerintah Daerah',
-            '/\bpenuh\s+dedikasi\b/i' => 'berkelanjutan'
-        ];
-        foreach ($klisePatterns as $pattern => $replacement) {
-            $narasiText = preg_replace($pattern, $replacement, $narasiText);
-        }
-        $narasiText = preg_replace('/[ ]{2,}/', ' ', $narasiText);
-        $narasiText = trim($narasiText);
-
-        if (empty($narasiText)) {
-            echo json_encode(['status' => 'error', 'message' => 'Respons dari AI kosong.']);
+    /**
+     * AJAX: Ambil Narasi + Input Manual Apa/Mengapa/Bagaimana per Bab/Tabel/Instansi
+     */
+    public function get_narasi() {
+        if (!$this->input->is_ajax_request() && empty($_POST)) {
+            show_404();
             return;
         }
+        header('Content-Type: application/json');
 
-        echo json_encode(['status' => 'success', 'narasi' => $narasiText]);
+        $bab = trim((string)($this->input->post('bab', TRUE) ?: '1'));
+        $tabel = trim((string)($this->input->post('tabel', TRUE) ?: '1.1'));
+        $tahun = (int)($this->input->post('tahun', TRUE) ?: (isset($_SESSION['Tahun']) ? $_SESSION['Tahun'] : 2026));
+        $instansi_id = (int)($this->input->post('instansi_id', TRUE) ?: 0);
+        if ($this->is_role_4() && $this->get_instansi_id() && in_array($bab, ['3', '4'], true) && !in_array($tabel, ['3.4A', '3.4B'], true)) {
+            $instansi_id = (int)$this->get_instansi_id();
+        }
+        $KodeWilayah = $this->get_kode_wilayah() ?: ($this->input->post('kodewilayah', TRUE) ?: '');
+
+        $row = $this->_get_lkpj_narasi_row($KodeWilayah, $tahun, $bab, $tabel, $instansi_id);
+        echo json_encode(['status' => 'success', 'data' => $row]);
     }
 
     /**
@@ -45980,10 +46005,20 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             return;
         }
 
-        $bab = $this->input->post('bab', TRUE) ?: '1';
-        $tabel = $this->input->post('tabel', TRUE) ?: '1.1';
+        $this->_ensure_lkpj_narasi_table();
+
+        $bab = trim((string)($this->input->post('bab', TRUE) ?: '1'));
+        $tabel = trim((string)($this->input->post('tabel', TRUE) ?: '1.1'));
         $tahun = (int)($this->input->post('tahun', TRUE) ?: (isset($_SESSION['Tahun']) ? $_SESSION['Tahun'] : 2026));
+        $instansi_id = (int)($this->input->post('instansi_id', TRUE) ?: 0);
+        if ($this->is_role_4() && $this->get_instansi_id() && in_array($bab, ['3', '4'], true) && !in_array($tabel, ['3.4A', '3.4B'], true)) {
+            $instansi_id = (int)$this->get_instansi_id();
+        }
         $narasi = (string)$this->input->post('narasi', FALSE);
+        $inputApa = trim((string)$this->input->post('apa', FALSE));
+        $inputMengapa = trim((string)$this->input->post('mengapa', FALSE));
+        $inputBagaimana = trim((string)$this->input->post('bagaimana', FALSE));
+        $sumberData = trim((string)$this->input->post('sumber_data', TRUE));
         $KodeWilayah = $this->get_kode_wilayah();
 
         if (empty($KodeWilayah)) {
@@ -45991,31 +46026,202 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
             return;
         }
 
-        $existing = $this->db->where([
+        $this->db->where([
             'kodewilayah' => $KodeWilayah,
             'tahun' => $tahun,
             'bab' => $bab,
             'tabel' => $tabel
-        ])->get('lkpj_narasi')->row_array();
+        ]);
+        if ($instansi_id > 0) {
+            $this->db->where('instansi_id', $instansi_id);
+        } else {
+            $this->db->group_start()->where('instansi_id', 0)->or_where('instansi_id IS NULL')->group_end();
+        }
+        $existing = $this->db->get('lkpj_narasi')->row_array();
+
+        $payload = [
+            'narasi' => $narasi,
+            'instansi_id' => $instansi_id,
+            'input_apa' => $inputApa,
+            'input_mengapa' => $inputMengapa,
+            'input_bagaimana' => $inputBagaimana,
+            'sumber_data' => $sumberData,
+            'updated_at' => date('Y-m-d H:i:s')
+        ];
 
         if ($existing) {
-            $this->db->where('id', $existing['id'])->update('lkpj_narasi', [
-                'narasi' => $narasi,
-                'updated_at' => date('Y-m-d H:i:s')
-            ]);
+            $this->db->where('id', $existing['id'])->update('lkpj_narasi', $payload);
         } else {
-            $this->db->insert('lkpj_narasi', [
-                'kodewilayah' => $KodeWilayah,
-                'tahun' => $tahun,
-                'bab' => $bab,
-                'tabel' => $tabel,
-                'narasi' => $narasi,
-                'created_at' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s')
-            ]);
+            $payload['kodewilayah'] = $KodeWilayah;
+            $payload['tahun'] = $tahun;
+            $payload['bab'] = $bab;
+            $payload['tabel'] = $tabel;
+            $payload['created_at'] = date('Y-m-d H:i:s');
+            $this->db->insert('lkpj_narasi', $payload);
         }
 
         echo json_encode(['status' => 'success', 'message' => 'Narasi interpretasi data berhasil disimpan.']);
+    }
+
+    /**
+     * Membangun konteks data empiris untuk BAB 3 (3.1 s/d 3.5)
+     */
+    private function build_bab3_tabel_context($tabel, $KodeWilayah, $tahun, $namaWilayah, $instansi_id = 0) {
+        $dataContext = '';
+        $instNama = 'Pemerintah ' . $namaWilayah;
+        if ((int)$instansi_id > 0) {
+            $ins = $this->db->select('nama')->where('id', (int)$instansi_id)->get('akun_instansi')->row_array();
+            if ($ins && !empty($ins['nama'])) {
+                $instNama = $ins['nama'];
+            }
+        }
+
+        switch ('tbl_' . $tabel) {
+            case 'tbl_3.1':
+                $groups = $this->_get_capaian_program_kegiatan_groups((int)$tahun, 'Semua Urusan', (int)$instansi_id);
+                $totalRows = 0; $sumCapK = 0; $cntCapK = 0; $sumAng = 0; $sumRealA = 0;
+                $samples = [];
+                foreach ($groups as $g) {
+                    $prog = isset($g['program']) ? $g['program'] : null;
+                    if ($prog) {
+                        $totalRows++;
+                        if (isset($prog['capaian']) && is_numeric($prog['capaian'])) {
+                            $sumCapK += (float)$prog['capaian'];
+                            $cntCapK++;
+                        }
+                        $sumAng += (float)($prog['anggaran'] ?? 0);
+                        $sumRealA += (float)($prog['realisasi_anggaran'] ?? 0);
+                        if (count($samples) < 8) {
+                            $samples[] = "- Program: " . ($prog['uraian'] ?? 'Program') . " (Capaian Kinerja: " . number_format((float)($prog['capaian'] ?? 0), 2, ',', '.') . "%)";
+                        }
+                    }
+                    foreach (($g['kegiatan'] ?? []) as $k) {
+                        $totalRows++;
+                        if (isset($k['capaian']) && is_numeric($k['capaian'])) {
+                            $sumCapK += (float)$k['capaian'];
+                            $cntCapK++;
+                        }
+                        if (count($samples) < 8) {
+                            $samples[] = "- Kegiatan: " . ($k['uraian'] ?? 'Kegiatan') . " (Capaian Kinerja: " . number_format((float)($k['capaian'] ?? 0), 2, ',', '.') . "%)";
+                        }
+                    }
+                }
+                $avgCapK = $cntCapK > 0 ? round($sumCapK / $cntCapK, 2) : 0;
+                $capAng = $sumAng > 0 ? round(($sumRealA / $sumAng) * 100, 2) : 0;
+                $dataContext = "BAB 3.1 Capaian Program Kegiatan Tahun {$tahun} ({$instNama}, {$namaWilayah})\n" .
+                               "Sumber Data Resmi: Realisasi Renaksi & Laporan Capaian Program Kegiatan {$instNama} Tahun {$tahun}\n" .
+                               "Total Program & Kegiatan: {$totalRows}, Rata-rata Capaian Kinerja: " . number_format($avgCapK, 2, ',', '.') . "%\n" .
+                               "Total Anggaran: Rp " . number_format($sumAng, 0, ',', '.') . ", Realisasi Anggaran: Rp " . number_format($sumRealA, 0, ',', '.') . " (" . number_format($capAng, 2, ',', '.') . "%)\n" .
+                               (!empty($samples) ? "Contoh Program/Kegiatan:\n" . implode("\n", $samples) : '');
+                break;
+
+            case 'tbl_3.2':
+                $this->db->where('deleted_at IS NULL')->where('tahun', (int)$tahun);
+                if ((int)$instansi_id > 0) $this->db->where('instansi_id', (int)$instansi_id);
+                $rows = $this->db->order_by('id', 'ASC')->get('lkpj_kebijakan_strategis')->result_array();
+                $samples = [];
+                foreach (array_slice($rows, 0, 8) as $r) {
+                    $samples[] = "- Kebijakan: " . trim((string)$r['kebijakan_strategis']) . " (Dasar Hukum: " . trim((string)$r['dasar_hukum']) . ")";
+                }
+                $dataContext = "BAB 3.2 Kebijakan Strategis Daerah Tahun {$tahun} ({$instNama}, {$namaWilayah})\n" .
+                               "Sumber Data Resmi: Himpunan Kebijakan Strategis Kepala Daerah & Regulasi {$instNama} Tahun {$tahun}\n" .
+                               "Jumlah Kebijakan Strategis Tercatat: " . count($rows) . "\n" .
+                               (!empty($samples) ? "Daftar Ringkas Kebijakan:\n" . implode("\n", $samples) : '');
+                break;
+
+            case 'tbl_3.3':
+                $items = $this->_get_tinjut_rekomendasi_dprd_items((int)$tahun, (int)$instansi_id, $KodeWilayah);
+                $filled = 0; $samples = [];
+                foreach ($items as $it) {
+                    $isDone = !empty(trim((string)$it['tindak_lanjut'])) && !empty(trim((string)$it['tujuan_masalah']));
+                    if ($isDone) $filled++;
+                    if (count($samples) < 8) {
+                        $samples[] = "- Rekomendasi: " . mb_substr(trim((string)$it['rekomendasi']), 0, 140) . " (Status: " . ($isDone ? 'Sudah ditindaklanjuti' : 'Belum diisi') . ")";
+                    }
+                }
+                $dataContext = "BAB 3.3 Tindak Lanjut Rekomendasi DPRD N-1 Tahun {$tahun} ({$instNama}, {$namaWilayah})\n" .
+                               "Sumber Data Resmi: Laporan Tindak Lanjut Rekomendasi DPRD {$namaWilayah} Tahun {$tahun}\n" .
+                               "Total Rekomendasi: " . count($items) . ", Sudah Ditindaklanjuti: {$filled}\n" .
+                               (!empty($samples) ? "Ringkasan Rekomendasi:\n" . implode("\n", $samples) : '');
+                break;
+
+            case 'tbl_3.4A':
+                $rows = $this->db->where('kodewilayah', $KodeWilayah)->where('tahun', (int)$tahun)->where('deleted_at IS NULL')
+                    ->order_by('urutan', 'ASC')->get('lkpj_bab3_iku_capaian')->result_array();
+                $samples = []; $sumCap = 0; $cntCap = 0;
+                foreach ($rows as $r) {
+                    if ($r['capaian'] !== null && $r['capaian'] !== '') {
+                        $sumCap += (float)$r['capaian'];
+                        $cntCap++;
+                    }
+                    if (count($samples) < 12) {
+                        $samples[] = "- {$r['indikator_iku']} ({$r['satuan']}): Target={$r['target']}, Realisasi={$r['realisasi']}, Capaian={$r['capaian']}%";
+                    }
+                }
+                $avgCap = $cntCap > 0 ? round($sumCap / $cntCap, 2) : 0;
+                $dataContext = "BAB 3.4 Bagian A Capaian Indikator Kinerja Utama (IKU) Tahun {$tahun} ({$namaWilayah})\n" .
+                               "Sumber Data Resmi: Evaluasi Kinerja RPJMD & IKU Pemerintah {$namaWilayah} Tahun {$tahun}\n" .
+                               "Jumlah Indikator IKU: " . count($rows) . ", Rata-rata Capaian: " . number_format($avgCap, 2, ',', '.') . "%\n" .
+                               (!empty($samples) ? "Rincian IKU:\n" . implode("\n", $samples) : '');
+                break;
+
+            case 'tbl_3.4B':
+                $rows = $this->db->where('kodewilayah', $KodeWilayah)->where('tahun', (int)$tahun)->where('deleted_at IS NULL')
+                    ->order_by('urutan', 'ASC')->get('lkpj_bab3_ikd_capaian')->result_array();
+                $samples = [];
+                foreach (array_slice($rows, 0, 12) as $r) {
+                    $pd = !empty($r['pd_penanggung_jawab']) ? " | Sumber OPD: {$r['pd_penanggung_jawab']}" : '';
+                    $samples[] = "- [{$r['aspek']}] {$r['indikator_ikd']} ({$r['satuan']}): Target={$r['target']}, Realisasi={$r['realisasi']}, Capaian={$r['capaian']}%{$pd}";
+                }
+                $dataContext = "BAB 3.4 Bagian B Capaian Indikator Kinerja Daerah (IKD) Tahun {$tahun} ({$namaWilayah})\n" .
+                               "Sumber Data Resmi: Rekapitulasi Capaian IKD Pemerintah {$namaWilayah} Tahun {$tahun}\n" .
+                               "Total Indikator IKD: " . count($rows) . "\n" .
+                               (!empty($samples) ? "Rincian IKD:\n" . implode("\n", $samples) : '');
+                break;
+
+            case 'tbl_3.5':
+                $this->db->where('deleted_at IS NULL')->where('tahun', (int)$tahun);
+                if (!empty($KodeWilayah)) $this->db->where('kodewilayah', $KodeWilayah);
+                if ((int)$instansi_id > 0) $this->db->where('instansi_id', (int)$instansi_id);
+                $rows = $this->db->order_by('urutan', 'ASC')->get('lkpj_penghargaan')->result_array();
+                $samples = [];
+                foreach (array_slice($rows, 0, 10) as $r) {
+                    $samples[] = "- {$r['jenis_penghargaan']} (Tingkat: {$r['tingkat']}, Pemberi: {$r['lembaga']})";
+                }
+                $dataContext = "BAB 3.5 Penghargaan Daerah Tahun {$tahun} ({$instNama}, {$namaWilayah})\n" .
+                               "Sumber Data Resmi: Rekapitulasi Penghargaan & Prestasi Kerja {$namaWilayah} Tahun {$tahun}\n" .
+                               "Total Penghargaan: " . count($rows) . "\n" .
+                               (!empty($samples) ? "Daftar Penghargaan:\n" . implode("\n", $samples) : '');
+                break;
+
+            default:
+                return false;
+        }
+
+        return ['dataContext' => $dataContext, 'panduanKhusus' => ''];
+    }
+
+    /**
+     * Membangun konteks data empiris untuk BAB 4 (Tugas Pembantuan)
+     */
+    private function build_bab4_tabel_context($tabel, $KodeWilayah, $tahun, $namaWilayah, $instansi_id = 0) {
+        if ($tabel !== '4.1') {
+            return false;
+        }
+        $this->db->where('deleted_at IS NULL')->where('tahun', (int)$tahun);
+        if ((int)$instansi_id > 0) $this->db->where('instansi_id', (int)$instansi_id);
+        $rows = $this->db->order_by('id', 'ASC')->get('lkpj_tugas_pembantuan')->result_array();
+        $samples = [];
+        foreach (array_slice($rows, 0, 10) as $r) {
+            $ur = $r['urusan'] ?? $r['kegiatan'] ?? 'Tugas Pembantuan';
+            $cap = $r['capaian'] ?? 0;
+            $samples[] = "- {$ur} (Capaian: {$cap}%)";
+        }
+        $dataContext = "BAB 4.1 Capaian Kinerja Pelaksanaan Tugas Pembantuan Tahun {$tahun} ({$namaWilayah})\n" .
+                       "Sumber Data Resmi: Laporan Pelaksanaan Tugas Pembantuan Pemerintah {$namaWilayah} Tahun {$tahun}\n" .
+                       "Total Data: " . count($rows) . "\n" .
+                       (!empty($samples) ? implode("\n", $samples) : '');
+        return ['dataContext' => $dataContext, 'panduanKhusus' => ''];
     }
 
     /**
@@ -46760,6 +46966,213 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
 
 
     /**
+     * Format nama wilayah formal untuk naskah E-LKPJ
+     */
+    private function format_wilayah_formal_name($KodeWilayah) {
+        $namaWilayah = 'Pemerintah Daerah';
+        if (!empty($KodeWilayah)) {
+            $wil = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
+            if ($wil && !empty($wil['Nama'])) {
+                $namaFmt = preg_replace('/^KAB\.\s*/i', 'Kabupaten ', trim($wil['Nama']));
+                $namaFmt = preg_replace('/^KOTA\s*/i', 'Kota ', $namaFmt);
+                $namaFmt = preg_replace('/^PROV\.\s*/i', 'Provinsi ', $namaFmt);
+                $namaWilayah = ucwords(strtolower($namaFmt));
+            }
+        }
+        return $namaWilayah;
+    }
+
+    private function _ensure_lkpj_narasi_table() {
+        $this->db->query("CREATE TABLE IF NOT EXISTS `lkpj_narasi` (
+            `id` INT(11) NOT NULL AUTO_INCREMENT,
+            `kodewilayah` VARCHAR(20) NOT NULL,
+            `tahun` INT(4) NOT NULL,
+            `bab` VARCHAR(20) NOT NULL,
+            `tabel` VARCHAR(30) NOT NULL,
+            `instansi_id` INT(11) NOT NULL DEFAULT 0,
+            `narasi` LONGTEXT NULL,
+            `input_apa` TEXT NULL,
+            `input_mengapa` TEXT NULL,
+            `input_bagaimana` TEXT NULL,
+            `sumber_data` VARCHAR(255) NULL,
+            `created_at` DATETIME NULL,
+            `updated_at` DATETIME NULL,
+            PRIMARY KEY (`id`),
+            KEY `idx_narasi_lookup` (`kodewilayah`, `tahun`, `bab`, `tabel`, `instansi_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $cols = $this->db->list_fields('lkpj_narasi');
+        if (!in_array('instansi_id', $cols)) {
+            $this->db->query("ALTER TABLE `lkpj_narasi` ADD COLUMN `instansi_id` INT(11) NOT NULL DEFAULT 0 AFTER `tabel`");
+        }
+        if (!in_array('input_apa', $cols)) {
+            $this->db->query("ALTER TABLE `lkpj_narasi` ADD COLUMN `input_apa` TEXT NULL AFTER `narasi`");
+        }
+        if (!in_array('input_mengapa', $cols)) {
+            $this->db->query("ALTER TABLE `lkpj_narasi` ADD COLUMN `input_mengapa` TEXT NULL AFTER `input_apa`");
+        }
+        if (!in_array('input_bagaimana', $cols)) {
+            $this->db->query("ALTER TABLE `lkpj_narasi` ADD COLUMN `input_bagaimana` TEXT NULL AFTER `input_mengapa`");
+        }
+        if (!in_array('sumber_data', $cols)) {
+            $this->db->query("ALTER TABLE `lkpj_narasi` ADD COLUMN `sumber_data` VARCHAR(255) NULL AFTER `input_bagaimana`");
+        }
+    }
+
+    private function _get_lkpj_narasi_row($KodeWilayah, $tahun, $bab, $tabel, $instansi_id = 0) {
+        $this->_ensure_lkpj_narasi_table();
+        if (empty($KodeWilayah)) {
+            return [
+                'narasi' => '',
+                'input_apa' => '',
+                'input_mengapa' => '',
+                'input_bagaimana' => '',
+                'sumber_data' => ''
+            ];
+        }
+        $this->db->where([
+            'kodewilayah' => $KodeWilayah,
+            'tahun' => (int)$tahun,
+            'bab' => (string)$bab,
+            'tabel' => (string)$tabel
+        ]);
+        if ((int)$instansi_id > 0) {
+            $this->db->where('instansi_id', (int)$instansi_id);
+        } else {
+            $this->db->group_start()
+                ->where('instansi_id', 0)
+                ->or_where('instansi_id IS NULL')
+                ->group_end();
+        }
+        $row = $this->db->get('lkpj_narasi')->row_array();
+        return [
+            'narasi' => $row ? (string)($row['narasi'] ?? '') : '',
+            'input_apa' => $row ? (string)($row['input_apa'] ?? '') : '',
+            'input_mengapa' => $row ? (string)($row['input_mengapa'] ?? '') : '',
+            'input_bagaimana' => $row ? (string)($row['input_bagaimana'] ?? '') : '',
+            'sumber_data' => $row ? (string)($row['sumber_data'] ?? '') : ''
+        ];
+    }
+
+    /**
+     * Menyusun narasi paragraf resmi E-LKPJ berbasis masukan manual Apa, Mengapa, Bagaimana
+     * dengan gaya bahasa Kepala Daerah / Bupati (formal, resmi, terstruktur, lugas)
+     */
+    private function paraphrase_elkpj_narasi($inputPayload, $contextLabel, $namaWilayah, $dataContext = '', $options = []) {
+        $apa = '';
+        $mengapa = '';
+        $bagaimana = '';
+        $sumberData = '';
+        $manualText = '';
+
+        if (is_array($inputPayload)) {
+            $apa = trim((string)($inputPayload['apa'] ?? ''));
+            $mengapa = trim((string)($inputPayload['mengapa'] ?? ''));
+            $bagaimana = trim((string)($inputPayload['bagaimana'] ?? ''));
+            $sumberData = trim((string)($inputPayload['sumber_data'] ?? ''));
+            $manualText = trim((string)($inputPayload['manual_text'] ?? ''));
+        } else {
+            $manualText = trim((string)$inputPayload);
+        }
+
+        $hasStructured = ($apa !== '' && $mengapa !== '' && $bagaimana !== '');
+        if (!$hasStructured && $manualText === '') {
+            return [
+                'status'  => 'error',
+                'message' => 'Silakan lengkapi pengisian manual Apa, Mengapa, dan Bagaimana terlebih dahulu sebelum melakukan Generate AI.'
+            ];
+        }
+
+        $tahun = !empty($options['tahun']) ? (int)$options['tahun'] : (isset($_SESSION['Tahun']) ? (int)$_SESSION['Tahun'] : (int)date('Y'));
+        $modeAnalisis = trim((string)($options['mode_analisis'] ?? 'komprehensif'));
+        $customPrompt = trim((string)($options['custom_prompt'] ?? ''));
+
+        $sebutanKepalaDaerah = 'Kepala Daerah';
+        if (stripos($namaWilayah, 'Kota ') === 0) {
+            $sebutanKepalaDaerah = 'Wali Kota';
+        } elseif (stripos($namaWilayah, 'Provinsi ') === 0) {
+            $sebutanKepalaDaerah = 'Gubernur';
+        } elseif (stripos($namaWilayah, 'Kabupaten ') === 0) {
+            $sebutanKepalaDaerah = 'Bupati';
+        }
+
+        $modeDirective = 'Komprehensif & Strategis (menguraikan secara utuh definisi/capaian, analisis kausalitas kenaikan/penurunan, serta strategi pencapaian beserta implikasi strategisnya).';
+        if ($modeAnalisis === 'evaluasi_kinerja') {
+            $modeDirective = 'Evaluasi Capaian & Deviasi (menekankan perbandingan target vs realisasi, dinamika tren antartahun, dan faktor penghambat/pendorong).';
+        } elseif ($modeAnalisis === 'efisiensi_anggaran') {
+            $modeDirective = 'Efisiensi & Dampak Layanan (menyoroti efektivitas program, optimalisasi sumber daya, serta manfaat nyata bagi masyarakat).';
+        } elseif ($modeAnalisis === 'eksekutif') {
+            $modeDirective = 'Ringkasan Eksekutif Pimpinan (padat, lugas, tajam, berorientasi pada poin strategis pertanggungjawaban Kepala Daerah).';
+        }
+
+        if ($hasStructured) {
+            $userDraftBlock = "MASUKAN MANUAL PENGGUNA (WAJIB MENJADI SATU-SATUNYA SUMBER FAKTA & DATA UTAMA):\n" .
+                              "1. APA (Definisi Indikator / Pokok Bahasan & Gambaran Umum):\n" . $apa . "\n\n" .
+                              "2. MENGAPA (Faktor Penyebab Kenaikan/Penurunan Capaian atau Kondisi Terjadi):\n" . $mengapa . "\n\n" .
+                              "3. BAGAIMANA (Cara, Strategi, Kebijakan & Langkah Pencapaian):\n" . $bagaimana . "\n";
+        } else {
+            $userDraftBlock = "DRAF ANALISA MANUAL PENGGUNA:\n\"\"\"\n" . $manualText . "\n\"\"\"\n";
+        }
+
+        $contextBlock = '';
+        if (trim((string)$dataContext) !== '') {
+            $contextBlock = "\nKONTEKS TOPIK BAGIAN (Hanya sebagai rujukan istilah/cakupan materi; DILARANG mengambil angka, nama OPD, atau fakta baru dari konteks ini apabila tidak disebutkan pada masukan manual pengguna):\n" .
+                            trim($dataContext) . "\n";
+        }
+
+        $extraBlock = '';
+        if ($customPrompt !== '') {
+            $extraBlock = "\nARAHAN KHUSUS TAMBAHAN DARI PENGGUNA:\n" . $customPrompt . "\n";
+        }
+
+        $prompt = "Anda adalah Perangkat Daerah (PD) Pemerintah {$namaWilayah} yang sedang menyusun naskah resmi Laporan Keterangan Pertanggungjawaban (LKPJ) Tahun {$tahun} dengan berperan sebagai {$sebutanKepalaDaerah} {$namaWilayah}.\n\n" .
+                  "KONTEKS BAGIAN: {$contextLabel}\n\n" .
+                  $userDraftBlock .
+                  $contextBlock .
+                  $extraBlock . "\n" .
+                  "ATURAN MUTLAK PENYUSUNAN NARASI (WAJIB DIPATUHI):\n" .
+                  "1. GAYA BAHASA PAK BUPATI / KEPALA DAERAH: Gunakan bahasa {$sebutanKepalaDaerah} {$namaWilayah} yang bersifat **formal, resmi, terstruktur, dan lugas** sesuai kaidah EYD V / PUEBI, dengan nada penyampaian pertanggungjawaban eksekutif yang objektif, berwibawa, dan akuntabel (memposisikan Pemerintah {$namaWilayah} sebagai subjek kebijakan yang bertanggung jawab).\n" .
+                  "2. KELENGKAPAN & ALUR PARAGRAF KOMPREHENSIF (APA -> MENGAPA -> BAGAIMANA): Jangan sekadar menyalin mentah kalimat masukan pengguna; olah dan kembangkan seluruh poin masukan manual pengguna menjadi 2 hingga 3 paragraf naratif LKPJ yang komprehensif, padu, mengalir logis dengan transisi antarkalimat yang kuat:\n" .
+                  "   - Paragraf awal menguraikan **Apa** (definisi konseptual indikator/pokok bahasan dan gambaran capaiannya dalam konteks penyelenggaraan pemerintahan {$namaWilayah} Tahun {$tahun}).\n" .
+                  "   - Paragraf berikutnya membedah **Mengapa** (elaborasi analitis atas alasan kenaikan, penurunan, atau kondisi capaian tersebut sesuai masukan pengguna).\n" .
+                  "   - Paragraf penutup menjelaskan **Bagaimana** (penguraian langkah konkret, cara pencapaian, strategi, serta arah penguatan kebijakan yang ditempuh Pemerintah {$namaWilayah} sesuai masukan pengguna).\n" .
+                  "3. KESETIAAN PENUH PADA DATA MASUKAN MANUAL: Gunakan HANYA data, angka, persentase, nominal, tahun, nama program, maupun nama instansi yang tertulis pada MASUKAN MANUAL PENGGUNA. DILARANG KERAS mengarang, menambah, mengubah angka/capaian, atau menyelipkan fakta/nama dinas/sumber data di luar masukan manual pengguna.\n" .
+                  "4. ANTI COPY-PASTE TAHUN KEMARIN: Susun redaksi kalimat yang segar, bervariasi secara analitis, dan kontekstual dengan Tahun {$tahun} (hindari kalimat klise template yang berulang dari tahun sebelumnya).\n" .
+                  "5. PENULISAN ANGKA & ANTI KLISE: Penulisan angka wajib menggunakan digit numerik (contoh: '95,4%', 'tahun {$tahun}', 'Rp 2,5 miliar'). DILARANG mencantumkan sanjungan klise pihak ketiga (seperti 'di bawah kepemimpinan Bupati yang visioner'). Gunakan sudut pandang resmi Kepala Daerah / Pemerintah {$namaWilayah}.\n" .
+                  "6. FORMAT BERSIH SIAP CETAK: DILARANG menulis label bagian ('Apa:', 'Mengapa:', 'Bagaimana:'), DILARANG menggunakan markdown (*, **, #, `) atau bullet points, dan DILARANG menambahkan kata pengantar/penutup seperti 'Berikut narasi:'. Sajikan langsung paragraf narasi utuh yang dipisahkan baris kosong antarparagraf.";
+
+        $callResult = $this->call_gemini_api($prompt);
+        if ($callResult['status'] !== 'success') {
+            return ['status' => 'error', 'message' => $callResult['message']];
+        }
+
+        $paraphraseText = $callResult['text'];
+        $paraphraseText = preg_replace('/[*#`]/', '', $paraphraseText);
+        $paraphraseText = preg_replace('/^[ \t]*[-+]\s+/m', '', $paraphraseText);
+        $paraphraseText = preg_replace('/^\s*(?:Apa|Mengapa|Bagaimana)\s*:\s*/im', '', $paraphraseText);
+
+        $klisePatterns = [
+            '/(?:Pemerintah\s+Kabupaten\s+[A-Za-z\s]+|Pemerintah\s+Daerah)\s+di\s+bawah\s+kepemimpinan\s+Bupati(?:\s+yang\s+penuh\s+dedikasi|\s+yang\s+[a-zA-Z]+)?/i' => $namaWilayah,
+            '/\bdi\s+bawah\s+kepemimpinan\s+Bupati(?:\s+yang\s+penuh\s+dedikasi|\s+yang\s+[a-zA-Z]+)?\s*,?\s*/i' => '',
+            '/\bBupati\s+yang\s+visioner\b/i' => 'Pemerintah Daerah',
+            '/\bBupati\s+yang\s+penuh\s+dedikasi\b/i' => 'Pemerintah Daerah',
+            '/\bkepemimpinan\s+Bupati\s+yang\s+penuh\s+dedikasi\b/i' => 'Pemerintah Daerah',
+            '/\bpenuh\s+dedikasi\b/i' => 'berkelanjutan'
+        ];
+        foreach ($klisePatterns as $pattern => $replacement) {
+            $paraphraseText = preg_replace($pattern, $replacement, $paraphraseText);
+        }
+        $paraphraseText = preg_replace('/[ ]{2,}/', ' ', $paraphraseText);
+        $paraphraseText = trim($paraphraseText);
+
+        if ($paraphraseText === '') {
+            return ['status' => 'error', 'message' => 'Respons narasi dari AI kosong.'];
+        }
+
+        return ['status' => 'success', 'paraphrase' => $paraphraseText];
+    }
+
+    /**
      * Mendapatkan Google Gemini API Key secara aman
      * Mendukung Environment Variable, File Config Lokal (gemini.php), dan Fallback Terenkripsi
      */
@@ -46843,7 +47256,7 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
                 ],
                 'generationConfig' => [
                     'temperature' => 0.7,
-                    'maxOutputTokens' => 1500
+                    'maxOutputTokens' => 2500
                 ]
             ]);
 

@@ -319,6 +319,7 @@ body {
   border-right: 1px solid var(--ui-border);
   white-space: pre-wrap;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .tr-table tbody td:last-child { border-right: none; }
 .tr-table tbody tr:last-child td { border-bottom: none; }
@@ -891,6 +892,28 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
       </div>
     </div>
   </div>
+
+  <?php
+    $this->load->view('Daerah/_narasi_ai_box', [
+      'narasi_bab' => '3',
+      'narasi_tabel' => '3.3',
+      'narasi_title' => 'Narasi Tindak Lanjut Rekomendasi DPRD Tahun N-1 (BAB 3.3)',
+      'narasi_subtitle' => 'Lengkapi pengisian manual Apa, Mengapa, dan Bagaimana untuk menyusun paragraf pertanggungjawaban tindak lanjut rekomendasi DPRD.',
+      'narasi_tahun' => $tahunAktif,
+      'narasi_instansi_id' => (int)$filterInstansi,
+      'narasi_data' => $NarasiData ?? [],
+      'narasi_can_crud' => !empty($CanCrud),
+      'narasi_is_readonly' => !empty($IsReadOnly),
+      'narasi_show_mode_pills' => true,
+      'narasi_sync_tahun_selector' => '#selectTahun',
+      'narasi_sync_instansi_selector' => '#selectInstansi',
+      'narasi_labels' => [
+        'apa' => 'Definisi / pokok rekomendasi DPRD Tahun N-1 yang ditindaklanjuti',
+        'mengapa' => 'Alasan latar belakang rekomendasi DPRD dan perkembangan capaian tindak lanjutnya',
+        'bagaimana' => 'Cara pelaksanaan tindak lanjut dan penyelesaian permasalahan oleh Perangkat Daerah'
+      ]
+    ]);
+  ?>
 </div>
 
 <!-- Modal Input / Edit -->
@@ -1014,7 +1037,7 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
   var IS_LOGGED_IN = <?= !empty($IsLoggedIn) ? 'true' : 'false' ?>;
   var IS_DAERAH = <?= !empty($IsDaerah) ? 'true' : 'false' ?>;
   var IS_ROLE_4 = <?= !empty($IsRole4) ? 'true' : 'false' ?>;
-  var itemsData = <?= json_encode($items) ?>;
+  var itemsData = <?= json_encode($items, (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0) | JSON_UNESCAPED_UNICODE) ?: '[]' ?>;
   var deleteTarget = null;
 
   var tbody = document.getElementById("tbodyTinjut");
@@ -1150,6 +1173,8 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
     }
     emptyBox.style.display = "none";
 
+    var frag = document.createDocumentFragment();
+
     itemsData.forEach(function(item, idx){
       var isFilled = item.tindak_lanjut && item.tindak_lanjut.trim() !== "" && item.tujuan_masalah && item.tujuan_masalah.trim() !== "";
       if (isFilled) filled++;
@@ -1163,13 +1188,19 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
       var targetNames = Array.isArray(item.target_instansi_names) && item.target_instansi_names.length
         ? item.target_instansi_names
         : [item.target_instansi_nama || "Semua Perangkat Daerah"];
+      var maxBadges = 4;
+      var visibleNames = targetNames.slice(0, maxBadges);
+      var hiddenCount = targetNames.length - visibleNames.length;
       var targetPrefix = targetNames.length > 1
         ? '<span style="font-size:11px; color:#475569; font-weight:700; display:inline-flex; align-items:center;">Target (' + targetNames.length + '):</span>'
         : '';
-      var tagBadge = '<div class="target-instansi-badges">' + targetPrefix + targetNames.map(function(nama){
+      var extraBadge = hiddenCount > 0
+        ? '<span class="badge-tag-instansi" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;" title="' + escapeHtml(targetNames.join(', ')) + '">+' + hiddenCount + ' OPD lainnya</span>'
+        : '';
+      var tagBadge = '<div class="target-instansi-badges">' + targetPrefix + visibleNames.map(function(nama){
         var label = targetNames.length === 1 ? ('Target: ' + nama) : nama;
         return '<span class="badge-tag-instansi"><i class="fa fa-tag"></i> ' + escapeHtml(label) + '</span>';
-      }).join('') + '</div>';
+      }).join('') + extraBadge + '</div>';
 
       var editTitle = IS_DAERAH ? "Ubah Rekomendasi / Tag Instansi (Daerah)" : "Isi / Perbarui Tindak Lanjut (Instansi)";
 
@@ -1188,8 +1219,10 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
         '<td class="col-tindak">' + (item.tindak_lanjut && item.tindak_lanjut.trim() ? escapeHtml(item.tindak_lanjut) : '<span class="empty-placeholder">Belum diisi oleh instansi</span>') + '</td>' +
         '<td class="col-tujuan">' + (item.tujuan_masalah && item.tujuan_masalah.trim() ? escapeHtml(item.tujuan_masalah) : '<span class="empty-placeholder">Belum diisi oleh instansi</span>') + '</td>' +
         aksiCol;
-      tbody.appendChild(tr);
+      frag.appendChild(tr);
     });
+
+    tbody.appendChild(frag);
 
     var pending = total - filled;
     statFilledText.textContent = filled + " dari " + total;
@@ -1365,10 +1398,23 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
           showToast(resp.message || "Gagal menyimpan data.", true);
         }
       },
-      error: function(){
+      error: function(xhr, statusText){
         btn.disabled = false;
         btn.innerHTML = '<i class="fa fa-save"></i> Simpan Data';
-        showToast("Terjadi kesalahan pada server.", true);
+        var errMsg = "Terjadi kesalahan pada server.";
+        if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
+          errMsg = xhr.responseJSON.message;
+        } else if (xhr && (xhr.status === 403 || xhr.status === 406)) {
+          errMsg = "Permintaan diblokir firewall/ModSecurity hosting (HTTP " + xhr.status + "). Hindari simbol kode atau tunggu sejenak.";
+        } else if (xhr && xhr.status === 429) {
+          errMsg = "Batas frekuensi permintaan server tercapai (HTTP 429). Tunggu beberapa detik lalu coba lagi.";
+        } else if (xhr && xhr.status === 200 && xhr.responseText) {
+          var plain = String(xhr.responseText).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().substring(0, 140);
+          errMsg = "Respons server tidak valid: " + (plain || statusText);
+        } else if (xhr && xhr.status) {
+          errMsg = "Gagal menyimpan data (HTTP " + xhr.status + ").";
+        }
+        showToast(errMsg, true);
       }
     });
   }

@@ -957,6 +957,28 @@ body {
       </table>
     </div>
   </div>
+
+  <?php
+    $this->load->view('Daerah/_narasi_ai_box', [
+      'narasi_bab' => '3',
+      'narasi_tabel' => '3.5',
+      'narasi_title' => 'Narasi Penghargaan & Prestasi Daerah (BAB 3.5)',
+      'narasi_subtitle' => 'Lengkapi pengisian manual Apa, Mengapa, dan Bagaimana untuk menyusun paragraf narasi capaian penghargaan bergaya Bahasa Kepala Daerah.',
+      'narasi_tahun' => $tahunAktif,
+      'narasi_instansi_id' => (int)$filterInstansi,
+      'narasi_data' => $NarasiData ?? [],
+      'narasi_can_crud' => !empty($CanCrud),
+      'narasi_is_readonly' => !empty($IsReadOnly),
+      'narasi_show_mode_pills' => true,
+      'narasi_sync_tahun_selector' => '#filterTahun',
+      'narasi_sync_instansi_selector' => '#filterInstansi',
+      'narasi_labels' => [
+        'apa' => 'Definisi / jenis penghargaan daerah & OPD yang diraih pada periode pelaporan',
+        'mengapa' => 'Alasan atau faktor pendorong diraihnya penghargaan / peningkatan prestasi kerja',
+        'bagaimana' => 'Cara menjaga inovasi, kinerja layanan, dan keberlanjutan prestasi perangkat daerah'
+      ]
+    ]);
+  ?>
 </div>
 
 <!-- =======================================================

@@ -828,6 +828,28 @@ td.num { text-align: right; white-space: nowrap; font-family: 'Roboto Mono', mon
       </table>
     </div>
   </div>
+
+  <?php
+    $this->load->view('Daerah/_narasi_ai_box', [
+      'narasi_bab' => '3',
+      'narasi_tabel' => '3.1',
+      'narasi_title' => 'Narasi Capaian Program Kegiatan (BAB 3.1)',
+      'narasi_subtitle' => 'Lengkapi pengisian manual Apa, Mengapa, dan Bagaimana untuk menyusun paragraf analisis pelaksanaan program/kegiatan bergaya Bahasa Kepala Daerah.',
+      'narasi_tahun' => $tahunAktif,
+      'narasi_instansi_id' => (int)$filterInstansi,
+      'narasi_data' => $NarasiData ?? [],
+      'narasi_can_crud' => !empty($CanCrud),
+      'narasi_is_readonly' => !empty($IsReadOnly),
+      'narasi_show_mode_pills' => true,
+      'narasi_sync_tahun_selector' => '#selTahun',
+      'narasi_sync_instansi_selector' => '#selInstansi',
+      'narasi_labels' => [
+        'apa' => 'Definisi / ringkasan capaian program & kegiatan utama beserta persentase realisasi',
+        'mengapa' => 'Alasan terjadi kenaikan/penurunan realisasi kinerja atau serapan anggaran',
+        'bagaimana' => 'Cara pencapaian target, solusi mengatasi kendala, dan langkah penguatan'
+      ]
+    ]);
+  ?>
 </div>
 
 <!-- ============================================================== -->

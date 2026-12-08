@@ -759,6 +759,28 @@ body {
       </div>
     </div>
   </div>
+
+  <?php
+    $this->load->view('Daerah/_narasi_ai_box', [
+      'narasi_bab' => '4',
+      'narasi_tabel' => '4.1',
+      'narasi_title' => 'Narasi Capaian Kinerja Tugas Pembantuan (BAB 4.1)',
+      'narasi_subtitle' => 'Lengkapi pengisian manual Apa, Mengapa, dan Bagaimana untuk menyusun paragraf pelaksanaan tugas pembantuan bergaya Bahasa Kepala Daerah.',
+      'narasi_tahun' => $tahunAktif,
+      'narasi_instansi_id' => (int)$filterInstansi,
+      'narasi_data' => $NarasiData ?? [],
+      'narasi_can_crud' => !empty($CanCrud),
+      'narasi_is_readonly' => !empty($IsReadOnly),
+      'narasi_show_mode_pills' => true,
+      'narasi_sync_tahun_selector' => '#selectTahun',
+      'narasi_sync_instansi_selector' => '#selectInstansi',
+      'narasi_labels' => [
+        'apa' => 'Definisi / pokok pelaksanaan tugas pembantuan dan dasar penugasannya',
+        'mengapa' => 'Alasan capaian kinerja/realisasi anggaran serta kendala lapangan yang muncul',
+        'bagaimana' => 'Cara pelaksanaan, solusi koordinasi lintas tingkat pemerintahan, dan hasil yang dicapai'
+      ]
+    ]);
+  ?>
 </div>
 
 <!-- ============================================================== -->

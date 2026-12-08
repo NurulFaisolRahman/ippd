@@ -702,6 +702,28 @@ body {
       </div>
     </div>
   </div>
+
+  <?php
+    $this->load->view('Daerah/_narasi_ai_box', [
+      'narasi_bab' => '3',
+      'narasi_tabel' => '3.2',
+      'narasi_title' => 'Narasi Kebijakan Strategis Daerah (BAB 3.2)',
+      'narasi_subtitle' => 'Lengkapi pengisian manual Apa, Mengapa, dan Bagaimana untuk menyusun paragraf resmi kebijakan strategis bergaya Bahasa Kepala Daerah.',
+      'narasi_tahun' => $tahunAktif,
+      'narasi_instansi_id' => (int)$filterInstansi,
+      'narasi_data' => $NarasiData ?? [],
+      'narasi_can_crud' => !empty($CanCrud),
+      'narasi_is_readonly' => !empty($IsReadOnly),
+      'narasi_show_mode_pills' => true,
+      'narasi_sync_tahun_selector' => '#selectTahun',
+      'narasi_sync_instansi_selector' => '#selectInstansi',
+      'narasi_labels' => [
+        'apa' => 'Definisi / pokok kebijakan strategis daerah dan dasar hukum penetapannya',
+        'mengapa' => 'Alasan urgensi kebijakan strategis tersebut diambil serta peningkatan/perubahan kondisi yang terjadi',
+        'bagaimana' => 'Cara implementasi kebijakan dan penyelesaian masalah strategis masyarakat'
+      ]
+    ]);
+  ?>
 </div>
 
 <!-- Modal Tambah / Edit -->
