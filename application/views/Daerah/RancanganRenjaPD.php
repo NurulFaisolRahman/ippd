@@ -614,6 +614,8 @@
       </div>
     </div>
 
+    <?php $this->load->view('Daerah/RenjaSearchToolbar'); ?>
+
     <!-- ============ TABLE ============ -->
     <div class="table-wrap">
       <table class="table-renja-main">
@@ -1159,56 +1161,17 @@ function renderPaguSummary(){
    RENDER TABEL
    ========================================================================= */
 function renderTable(){
-  const rows = [];
-
-  rows.push('<tr class="row-pd"><td colspan="15">' + esc(renjaData.perangkatDaerah || 'PERANGKAT DAERAH') + '</td></tr>');
-
-  rows.push(sectionRow('Tujuan Perangkat Daerah'));
-  if (renjaData.tujuan && renjaData.tujuan.length > 0) {
-    renjaData.tujuan.forEach(function(t){
-      (t.indikator || []).forEach(function(ind, idx){
-        rows.push(uraianRow('tujuan', idx === 0 ? t.uraian : null, idx === 0 ? t.indikator.length : 0, ind));
-      });
-    });
-  } else {
-    rows.push('<tr><td></td><td colspan="14" class="text-muted" style="font-style:italic; padding:10px 14px;">Belum ada data Tujuan pada Renstra Perangkat Daerah ini.</td></tr>');
-  }
-
-  rows.push(sectionRow('Sasaran Perangkat Daerah'));
-  if (renjaData.sasaran && renjaData.sasaran.length > 0) {
-    renjaData.sasaran.forEach(function(s){
-      (s.indikator || []).forEach(function(ind, idx){
-        rows.push(uraianRow('sasaran', idx === 0 ? s.uraian : null, idx === 0 ? s.indikator.length : 0, ind));
-      });
-    });
-  } else {
-    rows.push('<tr><td></td><td colspan="14" class="text-muted" style="font-style:italic; padding:10px 14px;">Belum ada data Sasaran pada Renstra Perangkat Daerah ini.</td></tr>');
-  }
-
-  if (renjaData.urusan && renjaData.urusan.length > 0) {
-    renjaData.urusan.forEach(function(u){
-      rows.push(urusanRow(u));
-      if(collapsedKeys.has('u:' + u.kode)) return;
-      (u.bidang || []).forEach(function(b){
-        rows.push(bidangRow(b));
-        (b.program || []).forEach(function(p){
-          rows.push(programRow(p));
-          if(collapsedKeys.has('p:' + p.kode)) return;
-          (p.kegiatan || []).forEach(function(k){
-            rows.push(kegiatanRow(k));
-            (k.subKegiatan || []).forEach(function(sk){
-              rows.push(subKegiatanRow(sk, k));
-            });
-          });
-        });
-      });
-    });
-  } else {
-    rows.push('<tr><td></td><td colspan="14" class="text-muted" style="font-style:italic; padding:10px 14px;">Belum ada data Urusan / Program / Kegiatan pada Renstra Perangkat Daerah ini.</td></tr>');
-  }
-
-  document.getElementById('renjaBody').innerHTML = rows.join('');
-  renderPaguSummary();
+  RenjaSearchHelper.renderTable(renjaData, collapsedKeys, {
+    esc: esc,
+    sectionRow: sectionRow,
+    uraianRow: uraianRow,
+    urusanRow: urusanRow,
+    bidangRow: bidangRow,
+    programRow: programRow,
+    kegiatanRow: kegiatanRow,
+    subKegiatanRow: subKegiatanRow,
+    renderPaguSummary: renderPaguSummary
+  });
 }
 
 function sectionRow(label){
@@ -1780,6 +1743,11 @@ document.addEventListener('DOMContentLoaded', function(){
   applyAutoCollapseIfNeeded();
   renderTable();
   syncHeadRowHeight();
+  RenjaSearchHelper.bindToolbar({
+    onRender: renderTable,
+    onExpandAll: expandAll,
+    onCollapseAll: collapseAll
+  });
 
   // Edit buttons & accordion toggle
   document.getElementById('renjaBody').addEventListener('click', function(e){
