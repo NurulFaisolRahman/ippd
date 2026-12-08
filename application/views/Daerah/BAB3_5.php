@@ -839,9 +839,18 @@ body {
             <i class="fa fa-plus"></i> Tambah Penghargaan
           </button>
         <?php endif; ?>
-        <button type="button" class="btn-outline-action" id="btnExportExcel" title="Unduh format Excel">
-          <i class="fa fa-file-excel text-green-600"></i> Ekspor Excel
-        </button>
+        <?php
+          $this->load->view('Daerah/_elkpj_export_buttons', [
+            'export_bab' => '3.5',
+            'export_title' => 'BAB 3.5 - Daftar Penghargaan dan Prestasi Daerah',
+            'export_subtitle' => 'Rekapitulasi Penghargaan Pemerintah Daerah & Perangkat Daerah',
+            'export_wilayah' => $namaWilayahTampil ?? ($NamaWilayah ?? 'Pemerintah Daerah'),
+            'export_tahun' => $tahunAktif,
+            'export_tahun_selector' => '#filterTahun',
+            'export_instansi_selector' => '#filterInstansi',
+            'export_tables' => [['selector' => '#tblPenghargaan', 'heading' => 'Tabel Penghargaan dan Prestasi Kerja']]
+          ]);
+        ?>
         <button type="button" class="btn-outline-action" id="btnPrintTable" title="Cetak format laporan">
           <i class="fa fa-print text-gray-600"></i> Cetak
         </button>

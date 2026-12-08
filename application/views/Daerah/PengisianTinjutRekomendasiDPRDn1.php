@@ -857,7 +857,19 @@ td.col-aksi { width: 10%; text-align: center; white-space: nowrap; }
       <input type="hidden" id="selectInstansi" value="<?= $filterInstansi ?>">
     </div>
 
-    <div>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <?php
+        $this->load->view('Daerah/_elkpj_export_buttons', [
+          'export_bab' => '3.3',
+          'export_title' => 'BAB 3.3 - Tindak Lanjut Rekomendasi DPRD Tahun N-1',
+          'export_subtitle' => 'Rekomendasi DPRD, Target Perangkat Daerah, Tindak Lanjut & Tujuan Penyelesaian',
+          'export_wilayah' => $NamaWilayah ?? 'Pemerintah Daerah',
+          'export_tahun' => $tahunAktif,
+          'export_tahun_selector' => '#selectTahun',
+          'export_instansi_selector' => '#selectInstansi',
+          'export_tables' => [['selector' => '.tr-table', 'heading' => 'Tabel Tindak Lanjut Rekomendasi DPRD N-1']]
+        ]);
+      ?>
       <?php if (!empty($IsDaerah)): ?>
         <button type="button" class="btn-add-primary" id="btnTambahRekom">
           <i class="fa fa-plus"></i> Tambah Rekomendasi DPRD (Daerah)

@@ -47312,5 +47312,454 @@ private function determine_bidang_urusan_rkpd($progName, $kodeProg = '') {
         ];
     }
 
+    /**
+     * Ekspor Dokumen Resmi E-LKPJ ke Template Excel (.xls), PDF (.pdf), atau JSON (.json)
+     */
+    public function ExportElkpjDocument() {
+        $format = strtolower(trim((string)($this->input->post('format', TRUE) ?: $this->input->get('format', TRUE) ?: 'excel')));
+        $rawB64 = (string)$this->input->post('payload_b64', FALSE);
+        $rawJson = (string)$this->input->post('payload', FALSE);
+
+        if ($rawB64 !== '') {
+            $decoded = base64_decode($rawB64, true);
+            if ($decoded !== false) {
+                $rawJson = $decoded;
+            }
+        }
+
+        $doc = $rawJson !== '' ? json_decode($rawJson, true) : null;
+        if (!is_array($doc)) {
+            show_error('Data ekspor tidak valid atau kosong.', 400);
+            return;
+        }
+
+        $bab = trim((string)($doc['bab'] ?? '1'));
+        $title = trim((string)($doc['title'] ?? 'Laporan Keterangan Pertanggungjawaban (LKPJ)'));
+        $subtitle = trim((string)($doc['subtitle'] ?? ''));
+        $tahun = trim((string)($doc['tahun'] ?? date('Y')));
+        $instansi = trim((string)($doc['instansi'] ?? ''));
+        $wilayah = trim((string)($doc['wilayah'] ?? ''));
+        if ($wilayah === '') {
+            $wilayah = $this->format_wilayah_formal_name($this->get_kode_wilayah());
+        } else {
+            $wilayah = preg_replace('/^KAB\.\s*/i', 'Kabupaten ', $wilayah);
+            $wilayah = preg_replace('/^KOTA\s*/i', 'Kota ', $wilayah);
+        }
+
+        $sections = is_array($doc['sections'] ?? null) ? $doc['sections'] : [];
+        $narasi = trim((string)($doc['narasi'] ?? ''));
+
+        $slugBab = preg_replace('/[^a-zA-Z0-9_.-]/', '_', $bab);
+        $slugWil = preg_replace('/[^a-zA-Z0-9]+/', '_', $wilayah);
+        $baseFilename = trim("LKPJ_BAB_{$slugBab}_{$slugWil}_{$tahun}", '_');
+
+        if ($format === 'json') {
+            $jsonTables = [];
+            foreach ($sections as $sec) {
+                $heading = trim((string)($sec['heading'] ?? ''));
+                $headers = is_array($sec['headers'] ?? null) ? array_values($sec['headers']) : [];
+                $rows = is_array($sec['rows'] ?? null) ? $sec['rows'] : [];
+
+                // Deduplicate column names so every cell maps cleanly into associative objects
+                $uniqueKeys = [];
+                $seenKeys = [];
+                foreach ($headers as $idx => $hName) {
+                    $baseKey = trim((string)$hName);
+                    if ($baseKey === '') $baseKey = 'Kolom ' . ($idx + 1);
+                    if (isset($seenKeys[$baseKey])) {
+                        $seenKeys[$baseKey]++;
+                        $uniqueKeys[] = $baseKey . ' (' . $seenKeys[$baseKey] . ')';
+                    } else {
+                        $seenKeys[$baseKey] = 1;
+                        $uniqueKeys[] = $baseKey;
+                    }
+                }
+
+                $records = [];
+                foreach ($rows as $row) {
+                    $obj = [];
+                    if (!empty($uniqueKeys)) {
+                        foreach ($uniqueKeys as $cIdx => $key) {
+                            $obj[$key] = isset($row[$cIdx]) ? (string)$row[$cIdx] : '';
+                        }
+                    } else {
+                        foreach ($row as $cIdx => $val) {
+                            $obj['Kolom ' . ($cIdx + 1)] = (string)$val;
+                        }
+                    }
+                    $records[] = $obj;
+                }
+
+                $tblEntry = [
+                    'judul_bagian' => $heading,
+                    'kolom'        => $uniqueKeys,
+                    'jumlah_baris' => count($records),
+                    'data'         => $records,
+                ];
+                if (!empty($sec['narratives']) && is_array($sec['narratives'])) {
+                    $tblEntry['narasi_per_indikator'] = array_values($sec['narratives']);
+                }
+                $jsonTables[] = $tblEntry;
+            }
+
+            $jsonOutput = [
+                'metadata' => [
+                    'aplikasi'         => 'E-LKPJ',
+                    'bab'              => $bab,
+                    'judul'            => $title,
+                    'subjudul'         => $subtitle,
+                    'wilayah'          => $wilayah,
+                    'tahun_anggaran'   => $tahun,
+                    'perangkat_daerah' => ($instansi !== '' && stripos($instansi, 'Semua') === false) ? $instansi : null,
+                    'tanggal_unduh'    => date('c'),
+                ],
+                'tabel'        => $jsonTables,
+                'narasi_utama' => $narasi !== '' ? $narasi : null,
+            ];
+
+            $payloadJson = json_encode($jsonOutput, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            header('Content-Type: application/json; charset=UTF-8');
+            header('Content-Disposition: attachment; filename="' . $baseFilename . '.json"');
+            header('Content-Length: ' . strlen($payloadJson));
+            header('Cache-Control: private, max-age=0, must-revalidate');
+            header('Pragma: public');
+            echo $payloadJson;
+            exit;
+        }
+
+        if ($format === 'pdf') {
+            $maxCols = 0;
+            foreach ($sections as $sec) {
+                $hc = is_array($sec['headers'] ?? null) ? count($sec['headers']) : 0;
+                if ($hc > $maxCols) $maxCols = $hc;
+            }
+            $orientation = ($maxCols >= 6) ? 'L' : 'P';
+
+            $this->load->library('ElkpjPdf');
+            $this->elkpjpdf->init($orientation, [
+                'bab'      => $bab,
+                'title'    => $title,
+                'subtitle' => $subtitle,
+                'wilayah'  => $wilayah,
+                'tahun'    => $tahun
+            ]);
+
+            $totalRows = 0;
+            foreach ($sections as $sec) {
+                $totalRows += is_array($sec['rows'] ?? null) ? count($sec['rows']) : 0;
+            }
+            $metaPairs = [];
+            if ($tahun !== '') $metaPairs[] = ['label' => 'Tahun Anggaran', 'value' => $tahun];
+            $metaPairs[] = ['label' => 'Tanggal Unduh', 'value' => date('d/m/Y H:i')];
+            if ($instansi !== '' && stripos($instansi, 'Semua') === false) {
+                $metaPairs[] = ['label' => 'Perangkat Daerah', 'value' => $instansi];
+            }
+            $metaPairs[] = ['label' => 'Ringkasan Data', 'value' => count($sections) . ' Tabel / ' . $totalRows . ' Baris'];
+            $this->elkpjpdf->drawMetadataBar($metaPairs);
+
+            foreach ($sections as $sec) {
+                $heading = trim((string)($sec['heading'] ?? ''));
+                $headers = is_array($sec['headers'] ?? null) ? $sec['headers'] : [];
+                $headerRows = is_array($sec['header_rows'] ?? null) ? $sec['header_rows'] : [];
+                $rows = is_array($sec['rows'] ?? null) ? $sec['rows'] : [];
+                $aligns = is_array($sec['alignments'] ?? null) ? $sec['alignments'] : [];
+
+                if ($heading !== '') {
+                    $badge = count($rows) . ' Baris';
+                    $this->elkpjpdf->drawSectionHeading($heading, $badge);
+                }
+                if (!empty($headers)) {
+                    $this->elkpjpdf->drawTable($headers, $rows, [], $aligns, $headerRows);
+                }
+                if (!empty($sec['narratives']) && is_array($sec['narratives'])) {
+                    $narrRows = [];
+                    foreach ($sec['narratives'] as $idx => $nr) {
+                        $narrRows[] = [
+                            (string)($idx + 1),
+                            (string)($nr['label'] ?? ''),
+                            (string)($nr['text'] ?? '')
+                        ];
+                    }
+                    $this->elkpjpdf->drawSectionHeading(($heading !== '' ? $heading . ' - ' : '') . 'Narasi Per Indikator', count($narrRows) . ' Indikator');
+                    $this->elkpjpdf->drawTable(['No', 'Indikator', 'Uraian Narasi LKPJ'], $narrRows, [], ['C', 'L', 'L']);
+                }
+            }
+
+            if ($narasi !== '') {
+                $this->elkpjpdf->drawNarrativeBlock('Narasi & Analisis Data LKPJ', $narasi);
+            }
+
+            $this->elkpjpdf->output($baseFilename . '.pdf');
+            return;
+        }
+
+        // Default: Excel (.xls) Template
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/vnd.ms-excel; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="' . $baseFilename . '.xls"');
+        header('Pragma: no-cache');
+        header('Expires: 0');
+
+        echo "\xEF\xBB\xBF";
+        echo $this->_render_elkpj_excel_html([
+            'bab'      => $bab,
+            'title'    => $title,
+            'subtitle' => $subtitle,
+            'wilayah'  => $wilayah,
+            'tahun'    => $tahun,
+            'instansi' => $instansi,
+            'sections' => $sections,
+            'narasi'   => $narasi
+        ]);
+        exit;
+    }
+
+    private function _elkpj_excel_esc_br($text) {
+        $escaped = htmlspecialchars(str_replace(["\r\n", "\r"], "\n", (string)$text), ENT_QUOTES, 'UTF-8');
+        return str_replace("\n", '<br>', $escaped);
+    }
+
+    private function _render_elkpj_excel_html($doc) {
+        $sections = is_array($doc['sections'] ?? null) ? $doc['sections'] : [];
+        $maxCols = 1;
+        $colHeaderSamples = [];
+        $colMaxLens = [];
+
+        foreach ($sections as $sec) {
+            $headers = is_array($sec['headers'] ?? null) ? $sec['headers'] : [];
+            $rows = is_array($sec['rows'] ?? null) ? $sec['rows'] : [];
+            $hc = count($headers);
+            if ($hc > $maxCols) $maxCols = $hc;
+
+            for ($c = 0; $c < $hc; $c++) {
+                $hStr = (string)$headers[$c];
+                if (!isset($colHeaderSamples[$c]) || strlen($hStr) > strlen($colHeaderSamples[$c])) {
+                    $colHeaderSamples[$c] = $hStr;
+                }
+                $len = function_exists('mb_strlen') ? mb_strlen($hStr, 'UTF-8') : strlen($hStr);
+                if (!isset($colMaxLens[$c]) || $len > $colMaxLens[$c]) {
+                    $colMaxLens[$c] = $len;
+                }
+                $sampleN = min(count($rows), 50);
+                for ($r = 0; $r < $sampleN; $r++) {
+                    $val = isset($rows[$r][$c]) ? (string)$rows[$r][$c] : '';
+                    $rl = function_exists('mb_strlen') ? mb_strlen($val, 'UTF-8') : strlen($val);
+                    if ($rl > $colMaxLens[$c]) $colMaxLens[$c] = $rl;
+                }
+            }
+        }
+        if ($maxCols < 3) $maxCols = 3;
+
+        $isLandscape = ($maxCols >= 5);
+        $sheetNameRaw = 'LKPJ BAB ' . ($doc['bab'] ?? '1');
+        $sheetName = substr(preg_replace('/[\\\\\\/\\?\\*\\[\\]:]/', '_', $sheetNameRaw), 0, 31);
+
+        // Generous readable column pixel widths so Excel never feels cramped
+        $colWidths = [];
+        for ($c = 0; $c < $maxCols; $c++) {
+            $hStr = isset($colHeaderSamples[$c]) ? $colHeaderSamples[$c] : '';
+            $hLow = strtolower($hStr);
+            $maxLen = isset($colMaxLens[$c]) ? (int)$colMaxLens[$c] : 12;
+
+            if ($c === 0 && ($hLow === 'no' || $hLow === 'no.' || $maxLen <= 4)) {
+                $colWidths[$c] = 60;
+            } elseif (strpos($hLow, 'satuan') !== false || strpos($hLow, 'tahun') !== false || strpos($hLow, '(%)') !== false || preg_match('/\b20\d{2}\b/', $hLow)) {
+                $colWidths[$c] = 125;
+            } elseif (strpos($hLow, '(rp') !== false || strpos($hLow, 'pagu') !== false || strpos($hLow, 'anggaran') !== false || strpos($hLow, 'realisasi') !== false || strpos($hLow, 'target') !== false || strpos($hLow, 'capaian') !== false || strpos($hLow, 'selisih') !== false) {
+                $colWidths[$c] = max(165, min(230, 90 + $maxLen * 5));
+            } elseif ($maxLen > 140) {
+                $colWidths[$c] = 440;
+            } elseif ($maxLen > 60) {
+                $colWidths[$c] = 360;
+            } elseif ($maxLen > 28) {
+                $colWidths[$c] = 280;
+            } else {
+                $colWidths[$c] = 210;
+            }
+        }
+
+        // Ensure even narrow 3-5 column tables open wide & comfortable (~1200px minimum total width)
+        $totalTableW = array_sum($colWidths);
+        $minSheetW = 1200;
+        if ($totalTableW < $minSheetW) {
+            $flexCols = [];
+            for ($c = 0; $c < $maxCols; $c++) {
+                $hLow = strtolower((string)($colHeaderSamples[$c] ?? ''));
+                if (!($c === 0 && ($hLow === 'no' || $hLow === 'no.'))) {
+                    $flexCols[] = $c;
+                }
+            }
+            if (empty($flexCols)) $flexCols = range(0, $maxCols - 1);
+            $extraPerCol = (int)ceil(($minSheetW - $totalTableW) / count($flexCols));
+            foreach ($flexCols as $fc) {
+                $colWidths[$fc] += $extraPerCol;
+            }
+            $totalTableW = array_sum($colWidths);
+        }
+
+        // Track exact row count above first table body so Excel can freeze header cleanly on single-table sheets
+        $hasSub = !empty($doc['subtitle']);
+        $metaList = [
+            ['Bab / Dokumen', 'E-LKPJ BAB ' . strtoupper((string)($doc['bab'] ?? '1'))],
+            ['Tahun Anggaran', (string)$doc['tahun']],
+        ];
+        if (!empty($doc['instansi']) && stripos($doc['instansi'], 'Semua') === false) {
+            $metaList[] = ['Perangkat Daerah', (string)$doc['instansi']];
+        }
+        $metaList[] = ['Waktu Unduh', date('d/m/Y H:i') . ' WIB'];
+
+        $rowsBeforeFirstHeader = 2 + ($hasSub ? 1 : 0) + count($metaList) + 1; // kop + meta + spacer
+        $freezeRow = 0;
+        if (count($sections) === 1) {
+            $sec0 = $sections[0];
+            $sec0HeadingRows = (trim((string)($sec0['heading'] ?? '')) !== '') ? 1 : 0;
+            $sec0HeaderCount = !empty($sec0['header_rows']) ? count($sec0['header_rows']) : (!empty($sec0['headers']) ? 1 : 0);
+            if ($sec0HeaderCount > 0) {
+                $freezeRow = $rowsBeforeFirstHeader + $sec0HeadingRows + $sec0HeaderCount;
+            }
+        }
+
+        $h = [];
+        $h[] = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
+        $h[] = '<head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">';
+        $h[] = '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>';
+        $h[] = '<x:Name>' . htmlspecialchars($sheetName, ENT_QUOTES, 'UTF-8') . '</x:Name>';
+        $h[] = '<x:WorksheetOptions>';
+        $h[] = '<x:DisplayGridlines/><x:FitToPage/>';
+        if ($freezeRow > 0) {
+            $h[] = '<x:FreezePanes/><x:FrozenNoSplit/><x:SplitHorizontal>' . (int)$freezeRow . '</x:SplitHorizontal><x:TopRowBottomPane>' . (int)$freezeRow . '</x:TopRowBottomPane><x:ActivePane>2</x:ActivePane>';
+        }
+        $h[] = '<x:Print><x:ValidPrinterInfo/><x:PaperSizeIndex>9</x:PaperSizeIndex><x:Scale>80</x:Scale><x:FitWidth>1</x:FitWidth><x:FitHeight>0</x:FitHeight>' . ($isLandscape ? '<x:Landscape/>' : '') . '</x:Print>';
+        $h[] = '</x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->';
+        $h[] = '<style>';
+        $h[] = '@page { size: A4 ' . ($isLandscape ? 'landscape' : 'portrait') . '; margin: 0.4in 0.35in; }';
+        $h[] = 'body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; color: #0f172a; margin: 12px; }';
+        $h[] = 'br { mso-data-placement: same-cell; }';
+        $h[] = 'table { border-collapse: collapse; table-layout: fixed; }';
+        $h[] = 'th, td { white-space: normal; word-wrap: break-word; }';
+        $h[] = '.kop-instansi { background: #064e3b; color: #ffffff; font-size: 14pt; font-weight: bold; text-align: center; vertical-align: middle; padding: 12px 14px; border: 1px solid #064e3b; }';
+        $h[] = '.kop-doc { background: #059669; color: #ffffff; font-size: 12pt; font-weight: bold; text-align: center; vertical-align: middle; padding: 9px 14px; border: 1px solid #047857; }';
+        $h[] = '.kop-sub { background: #ecfdf5; color: #065f46; font-size: 10pt; font-style: italic; text-align: center; vertical-align: middle; padding: 7px 14px; border: 1px solid #a7f3d0; }';
+        $h[] = '.meta-lbl { background: #f1f5f9; color: #334155; font-size: 10pt; font-weight: bold; padding: 6px 10px; border: 1px solid #cbd5e1; text-align: left; vertical-align: middle; }';
+        $h[] = '.meta-val { background: #ffffff; color: #0f172a; font-size: 10pt; padding: 6px 10px; border: 1px solid #cbd5e1; text-align: left; vertical-align: middle; }';
+        $h[] = '.sec-hdr { background: #e2e8f0; color: #0f172a; font-size: 11pt; font-weight: bold; padding: 8px 12px; border: 1px solid #94a3b8; border-left: 5px solid #059669; text-align: left; vertical-align: middle; }';
+        $h[] = '.tbl-th { background: #065f46; color: #ffffff; font-size: 10pt; font-weight: bold; text-align: center; vertical-align: middle; padding: 8px 10px; border: 1px solid #047857; }';
+        $h[] = '.tbl-th-sub { background: #0f766e; color: #ffffff; font-size: 9.5pt; font-weight: bold; text-align: center; vertical-align: middle; padding: 7px 10px; border: 1px solid #0d9488; }';
+        $h[] = '.tbl-td { font-size: 10pt; padding: 7px 10px; border: 1px solid #cbd5e1; vertical-align: top; line-height: 1.45; }';
+        $h[] = '.tbl-zebra { background: #f8fafc; }';
+        $h[] = '.narasi-box { background: #ffffff; font-size: 10.5pt; border: 1px solid #cbd5e1; padding: 12px 14px; vertical-align: top; line-height: 1.55; text-align: left; }';
+        $h[] = '.foot-note { font-size: 9pt; color: #64748b; font-style: italic; padding-top: 8px; border: none; }';
+        $h[] = '</style></head><body>';
+
+        $h[] = '<table width="' . (int)$totalTableW . '" style="width:' . (int)$totalTableW . 'px;">';
+        $h[] = '<colgroup>';
+        foreach ($colWidths as $cw) {
+            $h[] = '<col width="' . (int)$cw . '" style="width:' . (int)$cw . 'px; mso-width-source:userset;">';
+        }
+        $h[] = '</colgroup>';
+
+        // Official Header Block
+        $h[] = '<tr style="height:34px;"><td colspan="' . $maxCols . '" class="kop-instansi">PEMERINTAH ' . htmlspecialchars(strtoupper($doc['wilayah']), ENT_QUOTES, 'UTF-8') . ' &mdash; LAPORAN KETERANGAN PERTANGGUNGJAWABAN (LKPJ)</td></tr>';
+        $h[] = '<tr style="height:28px;"><td colspan="' . $maxCols . '" class="kop-doc">' . htmlspecialchars($doc['title'], ENT_QUOTES, 'UTF-8') . '</td></tr>';
+        if ($hasSub) {
+            $h[] = '<tr style="height:24px;"><td colspan="' . $maxCols . '" class="kop-sub">' . htmlspecialchars($doc['subtitle'], ENT_QUOTES, 'UTF-8') . '</td></tr>';
+        }
+
+        // Structured Metadata Rows (span 2 columns for label when col 0 is narrow 'No')
+        $firstColLow = strtolower((string)($colHeaderSamples[0] ?? ''));
+        $lblCols = ($maxCols >= 3 && ($firstColLow === 'no' || $firstColLow === 'no.' || $colWidths[0] <= 80)) ? 2 : 1;
+        $valCols = max(1, $maxCols - $lblCols);
+        foreach ($metaList as $mItem) {
+            $h[] = '<tr style="height:24px;"><td colspan="' . $lblCols . '" class="meta-lbl">' . htmlspecialchars($mItem[0], ENT_QUOTES, 'UTF-8') . '</td><td colspan="' . $valCols . '" class="meta-val" style="mso-number-format:\'\@\';">' . htmlspecialchars($mItem[1], ENT_QUOTES, 'UTF-8') . '</td></tr>';
+        }
+        $h[] = '<tr style="height:14px;"><td colspan="' . $maxCols . '" style="border:none;"></td></tr>';
+
+        // Data Sections
+        foreach ($sections as $sec) {
+            $heading = trim((string)($sec['heading'] ?? ''));
+            $headerRows = is_array($sec['header_rows'] ?? null) ? $sec['header_rows'] : [];
+            $flatHeaders = is_array($sec['headers'] ?? null) ? $sec['headers'] : [];
+            $rows = is_array($sec['rows'] ?? null) ? $sec['rows'] : [];
+            $aligns = is_array($sec['alignments'] ?? null) ? $sec['alignments'] : [];
+            $colSpanCount = max(1, count($flatHeaders));
+            $secSpan = min($maxCols, max(1, $colSpanCount));
+            $rowCountLabel = ' (' . count($rows) . ' Baris)';
+
+            if ($heading !== '') {
+                $h[] = '<tr style="height:28px;"><td colspan="' . $secSpan . '" class="sec-hdr">' . htmlspecialchars($heading . $rowCountLabel, ENT_QUOTES, 'UTF-8') . '</td></tr>';
+            }
+
+            if (!empty($headerRows)) {
+                foreach ($headerRows as $hrIdx => $hr) {
+                    $thCls = ($hrIdx === 0) ? 'tbl-th' : 'tbl-th-sub';
+                    $h[] = '<tr style="height:28px;">';
+                    foreach ($hr as $cell) {
+                        $cs = max(1, (int)($cell['colspan'] ?? 1));
+                        $rs = max(1, (int)($cell['rowspan'] ?? 1));
+                        $h[] = '<th colspan="' . $cs . '" rowspan="' . $rs . '" class="' . $thCls . '">' . htmlspecialchars((string)($cell['text'] ?? ''), ENT_QUOTES, 'UTF-8') . '</th>';
+                    }
+                    $h[] = '</tr>';
+                }
+            } elseif (!empty($flatHeaders)) {
+                $h[] = '<tr style="height:28px;">';
+                foreach ($flatHeaders as $cIdx => $fh) {
+                    $cwPx = isset($colWidths[$cIdx]) ? (int)$colWidths[$cIdx] : 180;
+                    $h[] = '<th width="' . $cwPx . '" class="tbl-th">' . htmlspecialchars((string)$fh, ENT_QUOTES, 'UTF-8') . '</th>';
+                }
+                $h[] = '</tr>';
+            }
+
+            if (empty($rows)) {
+                $h[] = '<tr style="height:28px;"><td colspan="' . $colSpanCount . '" class="tbl-td" style="text-align:center; color:#64748b; font-style:italic;">Belum ada data untuk ditampilkan.</td></tr>';
+            } else {
+                foreach ($rows as $rIdx => $row) {
+                    $cls = ($rIdx % 2 === 1) ? 'tbl-td tbl-zebra' : 'tbl-td';
+                    $h[] = '<tr>';
+                    for ($c = 0; $c < $colSpanCount; $c++) {
+                        $val = isset($row[$c]) ? (string)$row[$c] : '';
+                        $al = isset($aligns[$c]) ? $aligns[$c] : 'L';
+                        $cssAl = ($al === 'C') ? 'center' : (($al === 'R') ? 'right' : 'left');
+                        $isPlainInt = ($val !== '' && preg_match('/^[1-9]\d{0,5}$/', $val));
+                        $msoStyle = $isPlainInt ? '' : ' mso-number-format:"\@";';
+                        $h[] = '<td class="' . $cls . '" style="text-align:' . $cssAl . ';' . $msoStyle . '">' . $this->_elkpj_excel_esc_br($val) . '</td>';
+                    }
+                    $h[] = '</tr>';
+                }
+            }
+
+            if (!empty($sec['narratives']) && is_array($sec['narratives'])) {
+                $h[] = '<tr style="height:12px;"><td colspan="' . $maxCols . '" style="border:none;"></td></tr>';
+                $h[] = '<tr style="height:26px;"><td colspan="' . $maxCols . '" class="sec-hdr">' . htmlspecialchars(($heading !== '' ? $heading . ' - ' : '') . 'Narasi Per Indikator', ENT_QUOTES, 'UTF-8') . '</td></tr>';
+                $narrSpan = max(1, $maxCols - 2);
+                $h[] = '<tr style="height:26px;"><th class="tbl-th">No</th><th class="tbl-th">Indikator</th><th colspan="' . $narrSpan . '" class="tbl-th">Uraian Narasi LKPJ</th></tr>';
+                foreach ($sec['narratives'] as $nIdx => $nr) {
+                    $cls = ($nIdx % 2 === 1) ? 'tbl-td tbl-zebra' : 'tbl-td';
+                    $h[] = '<tr>';
+                    $h[] = '<td class="' . $cls . '" style="text-align:center;">' . ($nIdx + 1) . '</td>';
+                    $h[] = '<td class="' . $cls . '" style="font-weight:bold;">' . $this->_elkpj_excel_esc_br((string)($nr['label'] ?? '')) . '</td>';
+                    $h[] = '<td colspan="' . $narrSpan . '" class="narasi-box">' . $this->_elkpj_excel_esc_br((string)($nr['text'] ?? '')) . '</td>';
+                    $h[] = '</tr>';
+                }
+            }
+            $h[] = '<tr style="height:14px;"><td colspan="' . $maxCols . '" style="border:none;"></td></tr>';
+        }
+
+        if ($doc['narasi'] !== '') {
+            $h[] = '<tr style="height:28px;"><td colspan="' . $maxCols . '" class="sec-hdr">NARASI &amp; ANALISIS DATA LKPJ</td></tr>';
+            $h[] = '<tr><td colspan="' . $maxCols . '" class="narasi-box">' . $this->_elkpj_excel_esc_br($doc['narasi']) . '</td></tr>';
+            $h[] = '<tr style="height:12px;"><td colspan="' . $maxCols . '" style="border:none;"></td></tr>';
+        }
+
+        $h[] = '<tr><td colspan="' . $maxCols . '" class="foot-note">Dokumen Resmi E-LKPJ ' . htmlspecialchars($doc['wilayah'], ENT_QUOTES, 'UTF-8') . ' &bull; Tahun Anggaran ' . htmlspecialchars($doc['tahun'], ENT_QUOTES, 'UTF-8') . '</td></tr>';
+        $h[] = '</table></body></html>';
+        return implode("\n", $h);
+    }
+
 }
 ?>

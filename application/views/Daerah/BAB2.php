@@ -1306,6 +1306,16 @@ th.no-print, td.no-print, .btn-action-icon, .btn-action-edit, .btn-action-del, .
           <i class="fa fa-sign-in"></i> Login untuk Kelola Data
         </a>
         <?php endif; ?>
+        <?php
+          $this->load->view('Daerah/_elkpj_export_buttons', [
+            'export_bab' => '2',
+            'export_title' => $metaTabel['judul'] ?? ('BAB 2 - Tabel ' . $activeTabel),
+            'export_subtitle' => $metaTabel['subjudul'] ?? '',
+            'export_wilayah' => $NamaWilayah ?? 'Pemerintah Daerah',
+            'export_tahun' => $TahunAktif,
+            'export_tables' => [['selector' => '#mainDataTable', 'heading' => $metaTabel['judul_singkat'] ?? ('Tabel ' . $activeTabel)]]
+          ]);
+        ?>
         <button class="btn-ui btn-ui-outline" onclick="window.print()">
           <i class="fa fa-print"></i> Cetak
         </button>

@@ -668,7 +668,19 @@ body {
       <input type="hidden" id="selectInstansi" value="<?= $filterInstansi ?>">
     </div>
 
-    <div>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <?php
+        $this->load->view('Daerah/_elkpj_export_buttons', [
+          'export_bab' => '3.2',
+          'export_title' => 'BAB 3.2 - Kebijakan Strategis Daerah',
+          'export_subtitle' => 'Pencatatan Kebijakan Strategis Kepala Daerah, Dasar Hukum, dan Tujuan Penyelesaian',
+          'export_wilayah' => $NamaWilayah ?? 'Pemerintah Daerah',
+          'export_tahun' => $tahunAktif,
+          'export_tahun_selector' => '#selectTahun',
+          'export_instansi_selector' => '#selectInstansi',
+          'export_tables' => [['selector' => '.custom-table', 'heading' => 'Tabel Kebijakan Strategis Daerah']]
+        ]);
+      ?>
       <?php if (!empty($IsRole4)): ?>
         <button type="button" class="btn-add-primary" id="btnBukaTambah">
           <i class="fa fa-plus"></i> Tambah Kebijakan Strategis

@@ -716,7 +716,19 @@ body {
       <input type="hidden" id="selectInstansi" value="<?= $filterInstansi ?>">
     </div>
 
-    <div>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <?php
+        $this->load->view('Daerah/_elkpj_export_buttons', [
+          'export_bab' => '4.1',
+          'export_title' => 'BAB 4.1 - Capaian Kinerja Pelaksanaan Tugas Pembantuan',
+          'export_subtitle' => 'Realisasi Pagu Anggaran, Capaian Kinerja, Permasalahan & Solusi Tugas Pembantuan',
+          'export_wilayah' => $NamaWilayah ?? 'Pemerintah Daerah',
+          'export_tahun' => $tahunAktif,
+          'export_tahun_selector' => '#selectTahun',
+          'export_instansi_selector' => '#selectInstansi',
+          'export_tables' => [['selector' => '.tp-table', 'heading' => 'Tabel Capaian Pelaksanaan Tugas Pembantuan']]
+        ]);
+      ?>
       <?php if (!empty($IsRole4)): ?>
         <button type="button" class="btn-add-primary" id="btnTambahTP">
           <i class="fa fa-plus"></i> Tambah Tugas Pembantuan

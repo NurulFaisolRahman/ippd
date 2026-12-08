@@ -218,13 +218,15 @@ $isReadyOnLoad = (trim($valApa) !== '' && trim($valMengapa) !== '' && trim($valB
   box-shadow: 0 3px 10px rgba(0, 194, 146, 0.25);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
-.elkpj-btn-generate:hover {
+.elkpj-btn-generate:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow: 0 5px 14px rgba(0, 194, 146, 0.35);
 }
 .elkpj-btn-generate:disabled {
-  opacity: 0.7;
-  cursor: wait;
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
 }
 .elkpj-output-textarea {
   width: 100%;
@@ -261,21 +263,6 @@ $isReadyOnLoad = (trim($valApa) !== '' && trim($valMengapa) !== '' && trim($valB
     </div>
   </div>
 
-  <!-- Instruksi Gaya Penulisan Bahasa Kepala Daerah / Bupati -->
-  <div class="elkpj-guide-banner">
-    <i class="fa fa-bullhorn"></i>
-    <div>
-      <div>
-        <strong>Panduan Penulisan Narasi:</strong> Susun penjelasan menggunakan <strong>bahasa Pak Bupati / Kepala Daerah</strong>
-        (<u>perangkat daerah berperan sebagai Kepala Daerah: bersifat formal, resmi, terstruktur, dan lugas</u>) yang minimal mencakup unsur <strong>Apa</strong>, <strong>Mengapa</strong>, dan <strong>Bagaimana</strong>.
-      </div>
-      <div class="elkpj-guide-rules">
-        <span class="elkpj-guide-chip"><i class="fa fa-check"></i> Penulisan kalimat/narasi tidak copy-paste tahun kemarin</span>
-        <span class="elkpj-guide-chip"><i class="fa fa-file-text-o"></i> Disusun komprehensif dan sesuai data pada isian manual Apa, Mengapa &amp; Bagaimana</span>
-      </div>
-    </div>
-  </div>
-
   <!-- Form Pengisian Manual Apa, Mengapa, Bagaimana -->
   <div class="elkpj-structured-grid">
     <div class="elkpj-input-card">
@@ -306,15 +293,10 @@ $isReadyOnLoad = (trim($valApa) !== '' && trim($valMengapa) !== '' && trim($valB
     </div>
   </div>
 
-  <!-- Bar Tombol Generate AI (Muncul setelah Apa, Mengapa, Bagaimana terisi) -->
+  <!-- Bar Tombol Generate AI (Aktif setelah Apa, Mengapa, Bagaimana terisi) -->
   <div class="elkpj-action-bar">
     <div class="elkpj-gen-action-area">
-      <span id="narasiReadyHint" class="elkpj-ready-hint" style="display: <?= $isReadyOnLoad ? 'none' : 'inline-flex' ?>;">
-        <i class="fa fa-lock"></i>
-        <span>Isi manual Apa, Mengapa &amp; Bagaimana untuk memunculkan tombol Generate AI</span>
-      </span>
-
-      <button type="button" id="btnGenerateAI" onclick="generateNarasiAI('<?= htmlspecialchars($narasiBab, ENT_QUOTES, 'UTF-8') ?>', '<?= htmlspecialchars($narasiTabel, ENT_QUOTES, 'UTF-8') ?>')" class="elkpj-btn-generate" style="display: <?= $isReadyOnLoad ? 'inline-flex' : 'none' ?>;">
+      <button type="button" id="btnGenerateAI" onclick="generateNarasiAI('<?= htmlspecialchars($narasiBab, ENT_QUOTES, 'UTF-8') ?>', '<?= htmlspecialchars($narasiTabel, ENT_QUOTES, 'UTF-8') ?>')" class="elkpj-btn-generate" <?= $isReadyOnLoad ? '' : 'disabled' ?> title="<?= $isReadyOnLoad ? 'Generate Narasi AI' : 'Lengkapi isian Apa, Mengapa, dan Bagaimana terlebih dahulu' ?>">
         <i class="fa fa-magic"></i> <span>Generate Narasi AI</span>
       </button>
     </div>
@@ -411,9 +393,10 @@ $isReadyOnLoad = (trim($valApa) !== '' && trim($valMengapa) !== '' && trim($valB
     var ready = (apa.length > 0 && mengapa.length > 0 && bagaimana.length > 0);
 
     var btn = document.getElementById('btnGenerateAI');
-    var hint = document.getElementById('narasiReadyHint');
-    if (btn) btn.style.display = ready ? 'inline-flex' : 'none';
-    if (hint) hint.style.display = ready ? 'none' : 'inline-flex';
+    if (btn) {
+      btn.disabled = !ready;
+      btn.title = ready ? 'Generate Narasi AI' : 'Lengkapi isian Apa, Mengapa, dan Bagaimana terlebih dahulu';
+    }
     return ready;
   };
 

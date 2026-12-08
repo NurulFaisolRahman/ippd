@@ -697,8 +697,9 @@ body {
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
 }
 .btn-indikator-generate-ai:disabled {
-  opacity: 0.7;
-  cursor: wait;
+  opacity: 0.48;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 @media print {
@@ -758,6 +759,17 @@ body {
       <button type="button" class="btn btn-sm btn-success notika-btn-success" onclick="batchGenerateSemuaNarasi()" data-toggle="tooltip" title="Generate analisis narasi AI untuk semua indikator perkembangan" style="border-radius: 4px;">
         <i class="fa fa-magic"></i> Generate Semua Narasi AI (<?= $totalIndikator ?>)
       </button>
+      <?php
+        $this->load->view('Daerah/_elkpj_export_buttons', [
+          'export_bab' => '3.4B',
+          'export_title' => 'BAB 3.4 Bagian B - Capaian & Perkembangan Indikator Kinerja Daerah (IKD)',
+          'export_subtitle' => 'Rekapitulasi 4 Aspek Indikator Kinerja Daerah (2021 - 2025)',
+          'export_wilayah' => $namaWilayah ?? 'Pemerintah Daerah',
+          'export_tahun' => $tahunAktif,
+          'export_tahun_selector' => '#selectTahun',
+          'export_custom_collector' => 'collectBab34BExport'
+        ]);
+      ?>
       <button type="button" class="btn btn-sm btn-default notika-btn-default" onclick="window.print()" data-toggle="tooltip" title="Cetak Dokumen" style="border-radius: 4px;">
         <i class="notika-icon notika-print"></i> Cetak Dokumen
       </button>
@@ -987,12 +999,6 @@ body {
                           </div>
                         </div>
 
-                        <div class="subrow-amb-banner no-print">
-                          <strong><i class="fa fa-bullhorn"></i> Instruksi Narasi (Bahasa Pak Bupati / Kepala Daerah):</strong>
-                          Berikan penjelasan terkait capaian kinerja menggunakan bahasa Kepala Daerah yang <u>formal, resmi, terstruktur, dan lugas</u> minimal mencakup <strong>Apa</strong>, <strong>Mengapa</strong>, dan <strong>Bagaimana</strong>.
-                          <em>"Penulisan kalimat/narasi tidak copy-paste dengan tahun kemarin"</em> &bull; <em>"Hasil disusun komprehensif sesuai data masukan manual"</em>.
-                        </div>
-
                         <div class="subrow-amb-grid no-print">
                           <div class="subrow-amb-field">
                             <label for="narasiApa_<?= $pRow['id'] ?>">Apa <span style="color:#dc2626;">*</span></label>
@@ -1014,10 +1020,7 @@ body {
                         <div class="subrow-amb-actionbar no-print">
                           <?php if ($canCrud): ?>
                           <div>
-                            <span id="genHint_<?= $pRow['id'] ?>" class="subrow-ready-hint" style="display: <?= $rowReady ? 'none' : 'inline-flex' ?>;">
-                              <i class="fa fa-lock"></i> Isi Apa, Mengapa &amp; Bagaimana untuk memunculkan tombol Generate AI
-                            </span>
-                            <button type="button" id="btnGenAI_<?= $pRow['id'] ?>" class="btn-indikator-generate-ai" style="display: <?= $rowReady ? 'inline-flex' : 'none' ?>;" onclick="generateNarasiIndikator(<?= $pRow['id'] ?>, '<?= $aspKey ?>')">
+                            <button type="button" id="btnGenAI_<?= $pRow['id'] ?>" class="btn-indikator-generate-ai" <?= $rowReady ? '' : 'disabled' ?> title="<?= $rowReady ? 'Generate AI' : 'Lengkapi isian Apa, Mengapa, dan Bagaimana terlebih dahulu' ?>" onclick="generateNarasiIndikator(<?= $pRow['id'] ?>, '<?= $aspKey ?>')">
                               <i class="fa fa-magic"></i> Generate AI
                             </button>
                           </div>
@@ -1080,6 +1083,41 @@ body {
 const BASE_URL = '<?= base_url() ?>';
 const CURRENT_KODEWILAYAH = '<?= $KodeWilayah ?>';
 const CURRENT_TAHUN = <?= $tahunAktif ?>;
+
+window.collectBab34BExport = function() {
+  var sections = [];
+  document.querySelectorAll('.aspek-section-container').forEach(function(secEl){
+    var aspKey = secEl.id.replace('section_aspek_', '');
+    var badgeEl = secEl.querySelector('.aspek-badge-box');
+    var aspTitle = badgeEl ? badgeEl.innerText.trim() : aspKey.toUpperCase();
+    var tables = secEl.querySelectorAll('.table-custom');
+    if (tables[0]) {
+      var sCap = window.elkpjExtractTable(tables[0], aspTitle + ' - Capaian Indikator Kinerja Daerah (IKD)');
+      if (sCap) sections.push(sCap);
+    }
+    var tblPerk = document.getElementById('tabel_perkembangan_' + aspKey) || tables[1];
+    if (tblPerk) {
+      var sPerk = window.elkpjExtractTable(tblPerk, aspTitle + ' - Perkembangan IKD (2021 - 2025)');
+      if (sPerk) {
+        var narratives = [];
+        secEl.querySelectorAll('.subrow-narasi-item').forEach(function(sr){
+          var id = sr.id.replace('narasiRow_', '');
+          var inp = document.getElementById('narasiInput_' + id);
+          var titleEl = sr.querySelector('.subrow-header b');
+          if (inp && inp.value.trim() !== '') {
+            narratives.push({
+              label: titleEl ? titleEl.innerText.trim() : ('Indikator #' + id),
+              text: inp.value.trim()
+            });
+          }
+        });
+        if (narratives.length > 0) sPerk.narratives = narratives;
+        sections.push(sPerk);
+      }
+    }
+  });
+  return sections;
+};
 
 function changeTahun(val) {
   window.location.href = `${BASE_URL}Instansi/BAB3_4B?tahun=${encodeURIComponent(val)}`;
@@ -1179,9 +1217,10 @@ function checkIndikatorReady(id) {
   const bagaimana = (document.getElementById(`narasiBagaimana_${id}`)?.value || '').trim();
   const ready = (apa.length > 0 && mengapa.length > 0 && bagaimana.length > 0);
   const btn = document.getElementById(`btnGenAI_${id}`);
-  const hint = document.getElementById(`genHint_${id}`);
-  if (btn) btn.style.display = ready ? 'inline-flex' : 'none';
-  if (hint) hint.style.display = ready ? 'none' : 'inline-flex';
+  if (btn) {
+    btn.disabled = !ready;
+    btn.title = ready ? 'Generate AI' : 'Lengkapi isian Apa, Mengapa, dan Bagaimana terlebih dahulu';
+  }
   return ready;
 }
 

@@ -795,6 +795,21 @@ td.num { text-align: right; white-space: nowrap; font-family: 'Roboto Mono', mon
         </label>
         <label for="toggleAnggaran" style="font-size:13px; font-weight:700; color:var(--ui-dark); cursor:pointer; user-select:none;">Tampilkan Anggaran</label>
       </div>
+
+      <div style="margin-left:auto;">
+        <?php
+          $this->load->view('Daerah/_elkpj_export_buttons', [
+            'export_bab' => '3.1',
+            'export_title' => 'BAB 3.1 - Capaian Program dan Kegiatan Perangkat Daerah',
+            'export_subtitle' => 'Pelaksanaan Urusan Pemerintahan Daerah, Realisasi Target Kinerja, Anggaran & Evaluasi',
+            'export_wilayah' => $NamaWilayah ?? 'Pemerintah Daerah',
+            'export_tahun' => $tahunAktif,
+            'export_tahun_selector' => '#selTahun',
+            'export_instansi_selector' => '#selInstansi',
+            'export_tables' => [['selector' => '.cpk-table', 'heading' => 'Tabel Capaian Program & Kegiatan']]
+          ]);
+        ?>
+      </div>
     </div>
   </div>
 

@@ -2271,9 +2271,16 @@ th.no-print, td.no-print, .btn-action-icon, .btn-action-edit, .btn-action-del, .
         </a>
         <?php endif; ?>
 
-        <button class="btn-ui btn-ui-outline" onclick="exportTableToExcel()" title="Unduh data format Excel / CSV">
-          <i class="fa fa-file-excel-o" style="color:#10b981"></i> Ekspor
-        </button>
+        <?php
+          $this->load->view('Daerah/_elkpj_export_buttons', [
+            'export_bab' => '1',
+            'export_title' => $metaTabel['judul'] ?? ('BAB 1 - Tabel ' . $activeTabel),
+            'export_subtitle' => $metaTabel['subjudul'] ?? '',
+            'export_wilayah' => $NamaWilayah ?? 'Pemerintah Daerah',
+            'export_tahun' => $TahunAktif,
+            'export_tables' => [['selector' => '#mainDataTable', 'heading' => $metaTabel['judul_singkat'] ?? ('Tabel ' . $activeTabel)]]
+          ]);
+        ?>
         <button class="btn-ui btn-ui-outline" onclick="window.print()" title="Cetak dokumen tabel">
           <i class="fa fa-print"></i> Cetak
         </button>
