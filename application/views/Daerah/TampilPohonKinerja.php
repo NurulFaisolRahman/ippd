@@ -1251,19 +1251,20 @@ $(document).ready(function() {
             modalHtml += `</ul></div>`;
         }
         
-        // PELAKSANA
-        if (pelaksanaDetail) {
+        // PELAKSANA / DINAS
+        if (pelaksanaDetail && (pelaksanaDetail.nama || pelaksanaDetail.dinas)) {
+            const pelaksanaNama = pelaksanaDetail.nama ? pelaksanaDetail.nama : 'Pelaksana belum diisi';
             modalHtml += `
                 <div class="modal-section">
                     <div class="modal-label">
-                        <i class="fa fa-users"></i> Pelaksana
+                        <i class="fa fa-users"></i> Pelaksana / Dinas
                     </div>
                     <div class="pelaksana-card">
                         <div class="pelaksana-avatar">
-                            <i class="fa fa-user"></i>
+                            <i class="fa ${pelaksanaDetail.nama ? 'fa-user' : 'fa-building'}"></i>
                         </div>
                         <div class="pelaksana-info">
-                            <h4>${pelaksanaDetail.nama}</h4>
+                            <h4>${pelaksanaNama}</h4>
                             ${pelaksanaDetail.nip ? `<p><i class="fa fa-id-card"></i> NIP: ${pelaksanaDetail.nip}</p>` : ''}
                             ${pelaksanaDetail.jabatan ? `<p><i class="fa fa-briefcase"></i> ${pelaksanaDetail.jabatan}</p>` : ''}
                             ${pelaksanaDetail.dinas ? `<p><i class="fa fa-building"></i> ${pelaksanaDetail.dinas}</p>` : ''}
@@ -1452,8 +1453,11 @@ $(document).ready(function() {
     const NODE_HEIGHT = 120;
     const NODE_RADIUS = 16;
     const LEVEL_HEIGHT = 190;
-    const HORIZONTAL_GAP = 40;
+    const HORIZONTAL_GAP = 48;
     const HORIZONTAL_SPACING = NODE_WIDTH + HORIZONTAL_GAP;
+    const OUTPUT_LEVEL = 5;
+    const OUTPUT_VERTICAL_GAP = 24;
+    const OUTPUT_OFFSET_X = 22;
 
     let originalTransform = null;
     let currentScale = 1;
@@ -1503,12 +1507,27 @@ $(document).ready(function() {
 
         const root = d3.hierarchy(activeData, d => d.children);
 
-        // Calculate layout
+        // Detach Output (Level 5) children before horizontal tree layout so Outputs stack vertically downwards
+        const stackedParents = [];
+        root.descendants().forEach(node => {
+            if (node.children && node.children.length > 0) {
+                const outputChildren = node.children.filter(c => Number(c.data.level) === OUTPUT_LEVEL);
+                if (outputChildren.length > 0 && outputChildren.length === node.children.length) {
+                    node._stackedOutputs = outputChildren;
+                    node.children = null;
+                    stackedParents.push(node);
+                }
+            }
+        });
+
+        // Calculate layout for upper levels (1..4)
         const treeLayout = d3.tree()
             .nodeSize([HORIZONTAL_SPACING, LEVEL_HEIGHT])
             .separation((a, b) => (a.parent === b.parent ? 1.08 : 1.18));
 
         treeLayout(root);
+
+        const validLinks = root.links().filter(link => link.source.data.nama !== 'ROOT');
 
         const nodes = [];
         root.descendants().forEach(node => {
@@ -1519,7 +1538,17 @@ $(document).ready(function() {
             }
         });
 
-        const validLinks = root.links().filter(link => link.source.data.nama !== 'ROOT');
+        // Position stacked Output children vertically beneath each parent Immediate Outcome
+        stackedParents.forEach(parent => {
+            const outputs = parent._stackedOutputs;
+            parent.children = outputs;
+            const stepY = NODE_HEIGHT + OUTPUT_VERTICAL_GAP;
+            outputs.forEach((outNode, idx) => {
+                outNode.displayX = outputs.length > 1 ? (parent.displayX + OUTPUT_OFFSET_X) : parent.displayX;
+                outNode.displayY = parent.displayY + LEVEL_HEIGHT + idx * stepY;
+                nodes.push(outNode);
+            });
+        });
 
         const zoom = d3.zoom()
             .scaleExtent([0.05, 3])
@@ -1628,6 +1657,51 @@ $(document).ready(function() {
                         .attr('x1', cX).attr('y1', midY)
                         .attr('x2', cX).attr('y2', cY)
                         .attr('stroke', childColor)
+                        .attr('stroke-width', 2)
+                        .attr('stroke-opacity', 0.4);
+                });
+            }
+        });
+
+        // Draw vertical-stack connectors for Output (Level 5) nodes
+        stackedParents.forEach(parent => {
+            const outputs = parent._stackedOutputs;
+            if (!outputs || outputs.length === 0) return;
+
+            const pX = parent.displayX;
+            const pY = parent.displayY + NODE_HEIGHT;
+            const strokeColor = LEVELS[OUTPUT_LEVEL]?.fill || '#6d28d9';
+
+            if (outputs.length === 1) {
+                const child = outputs[0];
+                g.append('line')
+                    .attr('x1', pX).attr('y1', pY)
+                    .attr('x2', child.displayX).attr('y2', child.displayY)
+                    .attr('stroke', strokeColor)
+                    .attr('stroke-width', 2)
+                    .attr('stroke-opacity', 0.4);
+            } else {
+                const spineX = pX - NODE_WIDTH / 2 + 4;
+                const midY = pY + 24;
+                const lastOut = outputs[outputs.length - 1];
+                const lastMidY = lastOut.displayY + NODE_HEIGHT / 2;
+
+                // Vertical stem from parent -> horizontal step left to spineX -> vertical spine down
+                g.append('path')
+                    .attr('d', `M ${pX},${pY} V ${midY} H ${spineX} V ${lastMidY}`)
+                    .attr('fill', 'none')
+                    .attr('stroke', strokeColor)
+                    .attr('stroke-width', 2)
+                    .attr('stroke-opacity', 0.4);
+
+                // Horizontal tick from spine to left edge of each Output card
+                outputs.forEach(outNode => {
+                    const oMidY = outNode.displayY + NODE_HEIGHT / 2;
+                    const oLeftX = outNode.displayX - NODE_WIDTH / 2;
+                    g.append('line')
+                        .attr('x1', spineX).attr('y1', oMidY)
+                        .attr('x2', oLeftX).attr('y2', oMidY)
+                        .attr('stroke', strokeColor)
                         .attr('stroke-width', 2)
                         .attr('stroke-opacity', 0.4);
                 });

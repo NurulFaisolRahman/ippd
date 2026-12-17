@@ -13269,8 +13269,11 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     ];
 
                     if ($kodewilayah) {
+                        $this->_ensurePohonKinerjaDinasColumn();
                         $pelaksana_map = $this->getPelaksanaMap($kodewilayah);
+                        $dinas_map = $this->_getDinasMap($kodewilayah);
                         $data['pelaksana_map'] = $pelaksana_map;
+                        $data['dinas_map'] = $dinas_map;
 
                         // Ambil Daftar Dinas
                         $data['ListDinas'] = $this->db
@@ -13293,7 +13296,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
                         // 2. Intermediate Sektor (Level 2)
                         $sektor = $this->db
-                            ->select('id, ultimate_outcome_id, kinerja, indikator, pelaksana, inovasi_daerah, outcome_inovasi, output_inovasi, crosscutting, kode_wilayah')
+                            ->select('id, ultimate_outcome_id, kinerja, indikator, pelaksana, dinas_id, inovasi_daerah, outcome_inovasi, output_inovasi, crosscutting, kode_wilayah')
                             ->where('kode_wilayah', $kodewilayah)
                             ->where('deleted_at IS NULL')
                             ->order_by('id', 'ASC')
@@ -13302,7 +13305,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
                         // 3. Intermediate Taktikal (Level 3)
                         $taktikal = $this->db
-                            ->select('id, intermediate_sektor_id, kinerja, indikator, pelaksana, inovasi_daerah, outcome_inovasi, output_inovasi, crosscutting, kode_wilayah')
+                            ->select('id, intermediate_sektor_id, kinerja, indikator, pelaksana, dinas_id, inovasi_daerah, outcome_inovasi, output_inovasi, crosscutting, kode_wilayah')
                             ->where('kode_wilayah', $kodewilayah)
                             ->where('deleted_at IS NULL')
                             ->order_by('id', 'ASC')
@@ -13311,7 +13314,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
                         // 4. Immediate Outcome (Level 4)
                         $immediate = $this->db
-                            ->select('id, intermediate_taktikal_id, kinerja, indikator, pelaksana, inovasi_daerah, outcome_inovasi, output_inovasi, crosscutting, kode_wilayah')
+                            ->select('id, intermediate_taktikal_id, kinerja, indikator, pelaksana, dinas_id, inovasi_daerah, outcome_inovasi, output_inovasi, crosscutting, kode_wilayah')
                             ->where('kode_wilayah', $kodewilayah)
                             ->where('deleted_at IS NULL')
                             ->order_by('id', 'ASC')
@@ -13320,7 +13323,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
                         // 5. Output (Level 5)
                         $output = $this->db
-                            ->select('id, immediate_outcome_id, kinerja, indikator, pelaksana, inovasi_daerah, outcome_inovasi, output_inovasi, crosscutting, kode_wilayah')
+                            ->select('id, immediate_outcome_id, kinerja, indikator, pelaksana, dinas_id, inovasi_daerah, outcome_inovasi, output_inovasi, crosscutting, kode_wilayah')
                             ->where('kode_wilayah', $kodewilayah)
                             ->where('deleted_at IS NULL')
                             ->order_by('id', 'ASC')
@@ -13345,11 +13348,11 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                             'level5' => count($output)
                         ];
 
-                        // Enrich with pelaksana details
-                        $sektor = $this->enrichWithPelaksanaDetail($sektor, $pelaksana_map);
-                        $taktikal = $this->enrichWithPelaksanaDetail($taktikal, $pelaksana_map);
-                        $immediate = $this->enrichWithPelaksanaDetail($immediate, $pelaksana_map);
-                        $output = $this->enrichWithPelaksanaDetail($output, $pelaksana_map);
+                        // Enrich with pelaksana & dinas details
+                        $sektor = $this->enrichWithPelaksanaDetail($sektor, $pelaksana_map, $dinas_map);
+                        $taktikal = $this->enrichWithPelaksanaDetail($taktikal, $pelaksana_map, $dinas_map);
+                        $immediate = $this->enrichWithPelaksanaDetail($immediate, $pelaksana_map, $dinas_map);
+                        $output = $this->enrichWithPelaksanaDetail($output, $pelaksana_map, $dinas_map);
 
                         // Grouping by parent
                         $sektor_by_u = [];
@@ -13524,10 +13527,12 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $data['ultimate_options'] = [];
 
                 if ($kodewilayah) {
+                    $this->_ensurePohonKinerjaDinasColumn();
                     // Ambil data intermediate sektor dengan join ke ultimate outcome
-                    $this->db->select('s.*, u.kinerja as ultimate_kinerja');
+                    $this->db->select('s.*, u.kinerja as ultimate_kinerja, ai.nama as nama_dinas');
                     $this->db->from('pk_intermediate_sektor s');
                     $this->db->join('pk_ultimate_outcome u', 'u.id = s.ultimate_outcome_id', 'left');
+                    $this->db->join('akun_instansi ai', 'ai.id = s.dinas_id', 'left');
                     $this->db->where('s.kode_wilayah', $kodewilayah);
                     $this->db->where('s.deleted_at IS NULL');
                     $this->db->order_by('s.id', 'ASC');
@@ -13691,11 +13696,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
+                $this->_ensurePohonKinerjaDinasColumn();
                 $id               = $this->input->post('id', TRUE);
                 $ultimate_id      = $this->input->post('ultimate_id', TRUE) ?: $this->input->post('ultimate_outcome_id', TRUE);
                 $kinerja          = trim($this->input->post('kinerja', TRUE));
                 $ind_list         = $this->input->post('indikator') ?: [];
                 $pelaksana_id     = $this->input->post('pelaksana', TRUE);
+                $dinas_id         = $this->input->post('dinas_id', TRUE);
                 $inovasi          = $this->input->post('inovasi_daerah', TRUE);
                 $outcome_inovasi  = $this->input->post('outcome_inovasi', TRUE);
                 $output_inovasi   = $this->input->post('output_inovasi', TRUE);
@@ -13709,21 +13716,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
-                // Validasi pelaksana exists di tabel akun_karyawan berdasarkan ID
-                if ($pelaksana_id) {
-                    $exists = $this->db
-                        ->where('id', $pelaksana_id)
-                        ->where('kodewilayah', $kodewilayah)
-                        ->where('deleted_at IS NULL')
-                        ->count_all_results('akun_karyawan');
-                        
-                    if (!$exists) {
-                        echo json_encode([
-                            'status'=>'error',
-                            'message'=>'Pelaksana tidak valid atau tidak ditemukan'
-                        ]);
-                        return;
-                    }
+                $resolved = $this->_resolvePohonKinerjaDinasPelaksana($kodewilayah, $dinas_id, $pelaksana_id);
+                if (!$resolved['ok']) {
+                    echo json_encode([
+                        'status' => 'error',
+                        'message' => $resolved['message']
+                    ]);
+                    return;
                 }
 
                 $indikator = !empty($ind_list) ? implode('|||', array_filter($ind_list, 'trim')) : NULL;
@@ -13739,7 +13738,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     'ultimate_outcome_id'     => $ultimate_id ?: NULL,
                     'kinerja'                 => $kinerja,
                     'indikator'               => $indikator,
-                    'pelaksana'               => $pelaksana_id ?: NULL,
+                    'pelaksana'               => $resolved['pelaksana_id'],
+                    'dinas_id'                => $resolved['dinas_id'],
                     'inovasi_daerah'          => $inovasi ?: NULL,
                     'outcome_inovasi'         => $outcome_inovasi ?: NULL,
                     'output_inovasi'          => $output_inovasi ?: NULL,
@@ -13842,10 +13842,12 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $data['sektor_options'] = [];
 
                 if ($kodewilayah) {
+                    $this->_ensurePohonKinerjaDinasColumn();
                     // Ambil data dengan join ke sektor
-                    $this->db->select('t.*, s.kinerja as sektor_kinerja');
+                    $this->db->select('t.*, s.kinerja as sektor_kinerja, ai.nama as nama_dinas');
                     $this->db->from('pk_intermediate_taktikal t');
                     $this->db->join('pk_intermediate_sektor s', 's.id = t.intermediate_sektor_id', 'left');
+                    $this->db->join('akun_instansi ai', 'ai.id = t.dinas_id', 'left');
                     $this->db->where('t.kode_wilayah', $kodewilayah);
                     $this->db->where('t.deleted_at IS NULL');
                     $this->db->order_by('t.id', 'ASC');
@@ -14050,11 +14052,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
+                $this->_ensurePohonKinerjaDinasColumn();
                 $id               = $this->input->post('id', TRUE);
                 $sektor_id        = $this->input->post('sektor_id', TRUE) ?: $this->input->post('intermediate_sektor_id', TRUE);
                 $kinerja          = trim($this->input->post('kinerja', TRUE));
                 $ind_list         = $this->input->post('indikator') ?: [];
                 $pelaksana_id     = $this->input->post('pelaksana', TRUE); // BERISI ID
+                $dinas_id         = $this->input->post('dinas_id', TRUE);
                 $inovasi          = $this->input->post('inovasi_daerah', TRUE);
                 $outcome_inovasi  = $this->input->post('outcome_inovasi', TRUE);
                 $output_inovasi   = $this->input->post('output_inovasi', TRUE);
@@ -14068,21 +14072,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
-                // Validasi pelaksana exists di tabel akun_karyawan berdasarkan ID
-                if ($pelaksana_id) {
-                    $exists = $this->db
-                        ->where('id', $pelaksana_id)
-                        ->where('kodewilayah', $kodewilayah)
-                        ->where('deleted_at IS NULL')
-                        ->count_all_results('akun_karyawan');
-                        
-                    if (!$exists) {
-                        echo json_encode([
-                            'status'=>'error',
-                            'message'=>'Pelaksana tidak valid atau tidak ditemukan'
-                        ]);
-                        return;
-                    }
+                $resolved = $this->_resolvePohonKinerjaDinasPelaksana($kodewilayah, $dinas_id, $pelaksana_id);
+                if (!$resolved['ok']) {
+                    echo json_encode([
+                        'status' => 'error',
+                        'message' => $resolved['message']
+                    ]);
+                    return;
                 }
 
                 $indikator = !empty($ind_list) ? implode('|||', array_filter($ind_list, 'trim')) : NULL;
@@ -14098,7 +14094,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     'intermediate_sektor_id'   => $sektor_id ?: NULL,
                     'kinerja'                  => $kinerja,
                     'indikator'                => $indikator,
-                    'pelaksana'                => $pelaksana_id ?: NULL,
+                    'pelaksana'                => $resolved['pelaksana_id'],
+                    'dinas_id'                 => $resolved['dinas_id'],
                     'inovasi_daerah'           => $inovasi ?: NULL,
                     'outcome_inovasi'          => $outcome_inovasi ?: NULL,
                     'output_inovasi'           => $output_inovasi ?: NULL,
@@ -14201,10 +14198,12 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $data['taktikal_options'] = [];
 
                 if ($kodewilayah) {
+                    $this->_ensurePohonKinerjaDinasColumn();
                     // Ambil data dengan join ke taktikal
-                    $this->db->select('i.*, t.kinerja as taktikal_kinerja');
+                    $this->db->select('i.*, t.kinerja as taktikal_kinerja, ai.nama as nama_dinas');
                     $this->db->from('pk_immediate_outcome i');
                     $this->db->join('pk_intermediate_taktikal t', 't.id = i.intermediate_taktikal_id', 'left');
+                    $this->db->join('akun_instansi ai', 'ai.id = i.dinas_id', 'left');
                     $this->db->where('i.kode_wilayah', $kodewilayah);
                     $this->db->where('i.deleted_at IS NULL');
                     $this->db->order_by('i.id', 'ASC');
@@ -14409,11 +14408,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
+                $this->_ensurePohonKinerjaDinasColumn();
                 $id               = $this->input->post('id', TRUE);
                 $taktikal_id      = $this->input->post('taktikal_id', TRUE) ?: $this->input->post('intermediate_taktikal_id', TRUE);
                 $kinerja          = trim($this->input->post('kinerja', TRUE));
                 $ind_list         = $this->input->post('indikator') ?: [];
                 $pelaksana_id     = $this->input->post('pelaksana', TRUE);
+                $dinas_id         = $this->input->post('dinas_id', TRUE);
                 $inovasi          = $this->input->post('inovasi_daerah', TRUE);
                 $outcome_inovasi  = $this->input->post('outcome_inovasi', TRUE);
                 $output_inovasi   = $this->input->post('output_inovasi', TRUE);
@@ -14427,21 +14428,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
-                // Validasi pelaksana exists di tabel akun_karyawan berdasarkan ID
-                if ($pelaksana_id) {
-                    $exists = $this->db
-                        ->where('id', $pelaksana_id)
-                        ->where('kodewilayah', $kodewilayah)
-                        ->where('deleted_at IS NULL')
-                        ->count_all_results('akun_karyawan');
-                        
-                    if (!$exists) {
-                        echo json_encode([
-                            'status'=>'error',
-                            'message'=>'Pelaksana tidak valid atau tidak ditemukan'
-                        ]);
-                        return;
-                    }
+                $resolved = $this->_resolvePohonKinerjaDinasPelaksana($kodewilayah, $dinas_id, $pelaksana_id);
+                if (!$resolved['ok']) {
+                    echo json_encode([
+                        'status' => 'error',
+                        'message' => $resolved['message']
+                    ]);
+                    return;
                 }
 
                 $indikator = !empty($ind_list) ? implode('|||', array_filter($ind_list, 'trim')) : NULL;
@@ -14457,7 +14450,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     'intermediate_taktikal_id'  => $taktikal_id ?: NULL,
                     'kinerja'                   => $kinerja,
                     'indikator'                 => $indikator,
-                    'pelaksana'                 => $pelaksana_id ?: NULL,
+                    'pelaksana'                 => $resolved['pelaksana_id'],
+                    'dinas_id'                  => $resolved['dinas_id'],
                     'inovasi_daerah'            => $inovasi ?: NULL,
                     'outcome_inovasi'           => $outcome_inovasi ?: NULL,
                     'output_inovasi'            => $output_inovasi ?: NULL,
@@ -14560,10 +14554,12 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $data['immediate_options'] = [];
 
                 if ($kodewilayah) {
+                    $this->_ensurePohonKinerjaDinasColumn();
                     // Ambil data output dengan join ke immediate outcome
-                    $this->db->select('o.*, imm.kinerja as immediate_kinerja');
+                    $this->db->select('o.*, imm.kinerja as immediate_kinerja, ai.nama as nama_dinas');
                     $this->db->from('pk_output o');
                     $this->db->join('pk_immediate_outcome imm', 'imm.id = o.immediate_outcome_id', 'left');
+                    $this->db->join('akun_instansi ai', 'ai.id = o.dinas_id', 'left');
                     $this->db->where('o.kode_wilayah', $kodewilayah);
                     $this->db->where('o.deleted_at IS NULL');
                     $this->db->order_by('o.id', 'ASC');
@@ -14724,11 +14720,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
+                $this->_ensurePohonKinerjaDinasColumn();
                 $id               = $this->input->post('id', TRUE);
                 $immediate_id     = $this->input->post('immediate_id', TRUE) ?: $this->input->post('immediate_outcome_id', TRUE);
                 $kinerja          = trim($this->input->post('kinerja', TRUE));
                 $ind_list         = $this->input->post('indikator') ?: [];
                 $pelaksana_id     = $this->input->post('pelaksana', TRUE);
+                $dinas_id         = $this->input->post('dinas_id', TRUE);
                 $inovasi          = $this->input->post('inovasi_daerah', TRUE);
                 $outcome_inovasi  = $this->input->post('outcome_inovasi', TRUE);
                 $output_inovasi   = $this->input->post('output_inovasi', TRUE);
@@ -14742,21 +14740,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
-                // Validasi pelaksana exists di tabel akun_karyawan berdasarkan ID
-                if ($pelaksana_id) {
-                    $exists = $this->db
-                        ->where('id', $pelaksana_id)
-                        ->where('kodewilayah', $kodewilayah)
-                        ->where('deleted_at IS NULL')
-                        ->count_all_results('akun_karyawan');
-                        
-                    if (!$exists) {
-                        echo json_encode([
-                            'status'=>'error',
-                            'message'=>'Pelaksana tidak valid atau tidak ditemukan'
-                        ]);
-                        return;
-                    }
+                $resolved = $this->_resolvePohonKinerjaDinasPelaksana($kodewilayah, $dinas_id, $pelaksana_id);
+                if (!$resolved['ok']) {
+                    echo json_encode([
+                        'status' => 'error',
+                        'message' => $resolved['message']
+                    ]);
+                    return;
                 }
 
                 $indikator = !empty($ind_list) ? implode('|||', array_filter($ind_list, 'trim')) : NULL;
@@ -14772,7 +14762,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     'immediate_outcome_id'      => $immediate_id ?: NULL,
                     'kinerja'                   => $kinerja,
                     'indikator'                 => $indikator,
-                    'pelaksana'                 => $pelaksana_id ?: NULL,
+                    'pelaksana'                 => $resolved['pelaksana_id'],
+                    'dinas_id'                  => $resolved['dinas_id'],
                     'inovasi_daerah'            => $inovasi ?: NULL,
                     'outcome_inovasi'           => $outcome_inovasi ?: NULL,
                     'output_inovasi'            => $output_inovasi ?: NULL,
@@ -14882,6 +14873,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 // 2. JIKA WILAYAH SUDAH DIPILIH, AMBIL DATA
                 // ==============================
                 if (!empty($kodewilayah)) {
+                    $this->_ensurePohonKinerjaDinasColumn();
                     
                     // Ambil Nama Wilayah
                     $wil = $this->db
@@ -14891,8 +14883,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
                     $data['NamaWilayah'] = $wil ? $wil['Nama'] : 'Wilayah Tidak Dikenal';
 
-                    // Ambil semua data pelaksana untuk mapping ID ke nama
+                    // Ambil semua data pelaksana dan dinas untuk mapping ID ke nama
                     $pelaksana_map = $this->getPelaksanaMap($kodewilayah);
+                    $dinas_map = $this->_getDinasMap($kodewilayah);
 
                     // ==================================================
                     // Ambil Ultimate Outcome (Level 1)
@@ -14918,6 +14911,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                             s.kinerja as nama,
                             s.indikator,
                             s.pelaksana,
+                            s.dinas_id,
                             s.inovasi_daerah as inovasi,
                             s.outcome_inovasi,
                             s.output_inovasi,
@@ -14940,6 +14934,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                             t.kinerja as nama,
                             t.indikator,
                             t.pelaksana,
+                            t.dinas_id,
                             t.inovasi_daerah as inovasi,
                             t.outcome_inovasi,
                             t.output_inovasi,
@@ -14962,6 +14957,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                             i.kinerja as nama,
                             i.indikator,
                             i.pelaksana,
+                            i.dinas_id,
                             i.inovasi_daerah as inovasi,
                             i.outcome_inovasi,
                             i.output_inovasi,
@@ -14984,6 +14980,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                             o.kinerja as nama,
                             o.indikator,
                             o.pelaksana,
+                            o.dinas_id,
                             o.inovasi_daerah as inovasi,
                             o.outcome_inovasi,
                             o.output_inovasi,
@@ -15006,11 +15003,11 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                         'level5' => count($output)
                     ];
 
-                    // Konversi ID pelaksana ke nama dan tambahkan detail
-                    $sektor = $this->enrichWithPelaksanaDetail($sektor, $pelaksana_map);
-                    $taktikal = $this->enrichWithPelaksanaDetail($taktikal, $pelaksana_map);
-                    $immediate = $this->enrichWithPelaksanaDetail($immediate, $pelaksana_map);
-                    $output = $this->enrichWithPelaksanaDetail($output, $pelaksana_map);
+                    // Konversi ID pelaksana & dinas ke nama dan tambahkan detail
+                    $sektor = $this->enrichWithPelaksanaDetail($sektor, $pelaksana_map, $dinas_map);
+                    $taktikal = $this->enrichWithPelaksanaDetail($taktikal, $pelaksana_map, $dinas_map);
+                    $immediate = $this->enrichWithPelaksanaDetail($immediate, $pelaksana_map, $dinas_map);
+                    $output = $this->enrichWithPelaksanaDetail($output, $pelaksana_map, $dinas_map);
 
                     // ==============================
                     // 3. STRUKTURKAN DATA UNTUK TREE
@@ -15034,6 +15031,83 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $header['Halaman'] = 'Visualisasi Pohon Kinerja - 5 Level';
                 $this->load->view('Daerah/header', $header);
                 $this->load->view('Daerah/TampilPohonKinerja', $data);
+            }
+
+            /**
+             * Pastikan kolom dinas_id tersedia pada seluruh tabel pohon kinerja
+             */
+            private function _ensurePohonKinerjaDinasColumn()
+            {
+                $tables = ['pk_intermediate_sektor', 'pk_intermediate_taktikal', 'pk_immediate_outcome', 'pk_output', 'output_pd'];
+                foreach ($tables as $tbl) {
+                    if ($this->db->table_exists($tbl) && !$this->db->field_exists('dinas_id', $tbl)) {
+                        $this->db->query("ALTER TABLE `{$tbl}` ADD COLUMN `dinas_id` INT(11) NULL DEFAULT NULL AFTER `pelaksana`");
+                    }
+                }
+            }
+
+            /**
+             * Mapping id dinas (akun_instansi) ke nama dinas
+             */
+            private function _getDinasMap($kodewilayah)
+            {
+                $rows = $this->db
+                    ->select('id, nama')
+                    ->from('akun_instansi')
+                    ->where('kodewilayah', $kodewilayah)
+                    ->where('deleted_at IS NULL')
+                    ->get()
+                    ->result_array();
+                $map = [];
+                foreach ($rows as $r) {
+                    $map[(int)$r['id']] = $r['nama'];
+                }
+                return $map;
+            }
+
+            /**
+             * Validasi & normalisasi pasangan dinas_id dan pelaksana (pelaksana opsional)
+             */
+            private function _resolvePohonKinerjaDinasPelaksana($kodewilayah, $dinas_id, $pelaksana_id)
+            {
+                $dinasId = (int)$dinas_id;
+                $pelaksanaId = (int)$pelaksana_id;
+
+                if ($pelaksanaId > 0) {
+                    $row = $this->db
+                        ->select('id, dinas_id')
+                        ->where('id', $pelaksanaId)
+                        ->where('kodewilayah', $kodewilayah)
+                        ->where('deleted_at IS NULL')
+                        ->get('akun_karyawan')
+                        ->row_array();
+                    if (!$row) {
+                        return ['ok' => false, 'message' => 'Pelaksana tidak valid atau tidak ditemukan'];
+                    }
+                    if ($dinasId <= 0 && !empty($row['dinas_id'])) {
+                        $parts = array_filter(array_map('trim', explode(',', $row['dinas_id'])));
+                        if (!empty($parts)) {
+                            $dinasId = (int)$parts[0];
+                        }
+                    }
+                }
+
+                if ($dinasId > 0) {
+                    $existsDinas = $this->db
+                        ->where('id', $dinasId)
+                        ->where('kodewilayah', $kodewilayah)
+                        ->where('deleted_at IS NULL')
+                        ->count_all_results('akun_instansi');
+                    if (!$existsDinas) {
+                        return ['ok' => false, 'message' => 'Dinas / Instansi tidak valid atau tidak ditemukan'];
+                    }
+                }
+
+                return [
+                    'ok' => true,
+                    'dinas_id' => $dinasId > 0 ? $dinasId : NULL,
+                    'pelaksana_id' => $pelaksanaId > 0 ? $pelaksanaId : NULL
+                ];
             }
 
             /**
@@ -15074,14 +15148,31 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             }
 
             /**
-             * Memperkaya data dengan detail pelaksana
+             * Memperkaya data dengan detail pelaksana dan dinas (mendukung pengisian dinas saja)
              */
-            private function enrichWithPelaksanaDetail($items, $pelaksana_map)
+            private function enrichWithPelaksanaDetail($items, $pelaksana_map, $dinas_map = [])
             {
                 foreach ($items as &$item) {
+                    $dinasId = !empty($item['dinas_id']) ? (int)$item['dinas_id'] : 0;
+                    $dinasNama = ($dinasId > 0 && isset($dinas_map[$dinasId])) ? $dinas_map[$dinasId] : '';
+
                     if (!empty($item['pelaksana']) && isset($pelaksana_map[$item['pelaksana']])) {
-                        $item['pelaksana_detail'] = $pelaksana_map[$item['pelaksana']];
-                        $item['pelaksana_nama'] = $pelaksana_map[$item['pelaksana']]['display'];
+                        $detail = $pelaksana_map[$item['pelaksana']];
+                        if ($dinasNama !== '' && (empty($detail['dinas']) || $detail['dinas'] === '-')) {
+                            $detail['dinas'] = $dinasNama;
+                        }
+                        $item['pelaksana_detail'] = $detail;
+                        $item['pelaksana_nama'] = $detail['display'];
+                    } else if ($dinasNama !== '') {
+                        $item['pelaksana_detail'] = [
+                            'nama' => '',
+                            'nip' => '',
+                            'jabatan' => '',
+                            'dinas_id' => $dinasId,
+                            'dinas' => $dinasNama,
+                            'display' => $dinasNama
+                        ];
+                        $item['pelaksana_nama'] = $dinasNama;
                     } else {
                         $item['pelaksana_detail'] = null;
                         $item['pelaksana_nama'] = $item['pelaksana'] ?? '';
@@ -15263,10 +15354,12 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $data['immediate_options'] = [];
 
                 if ($kodewilayah) {
+                    $this->_ensurePohonKinerjaDinasColumn();
                     // Ambil data output dengan join ke immediate outcome
-                    $this->db->select('o.*, imm.kinerja as immediate_kinerja');
+                    $this->db->select('o.*, imm.kinerja as immediate_kinerja, ai.nama as nama_dinas');
                     $this->db->from('output_pd o');
                     $this->db->join('immediate_outcome_pd imm', 'imm.id = o.immediate_outcome_id', 'left');
+                    $this->db->join('akun_instansi ai', 'ai.id = o.dinas_id', 'left');
                     $this->db->where('o.kode_wilayah', $kodewilayah);
                     $this->db->where('o.deleted_at IS NULL');
                     $this->db->order_by('o.urutan', 'ASC');
@@ -15502,11 +15595,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
+                $this->_ensurePohonKinerjaDinasColumn();
                 $id                  = $this->input->post('id', TRUE);
                 $immediate_id        = $this->input->post('immediate_id', TRUE);
                 $kinerja             = trim($this->input->post('kinerja', TRUE));
                 $ind_list            = $this->input->post('indikator') ?: [];
                 $pelaksana_id        = $this->input->post('pelaksana', TRUE);
+                $dinas_id            = $this->input->post('dinas_id', TRUE);
                 $inovasi             = $this->input->post('inovasi_daerah', TRUE);
                 $outcome_inovasi     = $this->input->post('outcome_inovasi', TRUE);
                 $output_inovasi      = $this->input->post('output_inovasi', TRUE);
@@ -15521,21 +15616,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     return;
                 }
 
-                // Validasi pelaksana exists di tabel akun_karyawan berdasarkan ID
-                if ($pelaksana_id) {
-                    $exists = $this->db
-                        ->where('id', $pelaksana_id)
-                        ->where('kodewilayah', $kodewilayah)
-                        ->where('deleted_at IS NULL')
-                        ->count_all_results('akun_karyawan');
-                        
-                    if (!$exists) {
-                        echo json_encode([
-                            'status'=>'error',
-                            'message'=>'Pelaksana tidak valid atau tidak ditemukan'
-                        ]);
-                        return;
-                    }
+                $resolved = $this->_resolvePohonKinerjaDinasPelaksana($kodewilayah, $dinas_id, $pelaksana_id);
+                if (!$resolved['ok']) {
+                    echo json_encode([
+                        'status' => 'error',
+                        'message' => $resolved['message']
+                    ]);
+                    return;
                 }
 
                 $indikator = !empty($ind_list) ? implode('|||', array_filter($ind_list, 'trim')) : NULL;
@@ -15556,7 +15643,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     'immediate_outcome_id'  => $immediate_id ?: NULL,
                     'kinerja'               => $kinerja,
                     'indikator'             => $indikator,
-                    'pelaksana'             => $pelaksana_id ?: NULL,
+                    'pelaksana'             => $resolved['pelaksana_id'],
+                    'dinas_id'              => $resolved['dinas_id'],
                     'inovasi_daerah'        => $inovasi ?: NULL,
                     'outcome_inovasi'       => $outcome_inovasi ?: NULL,
                     'output_inovasi'        => $output_inovasi ?: NULL,

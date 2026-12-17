@@ -532,7 +532,11 @@
                           <div class="pelaksana-box">
                             <?php if (!empty($s['pelaksana_detail'])): ?>
                               <div class="dinas-name"><?= html_escape($s['pelaksana_detail']['dinas']) ?></div>
-                              <div class="karyawan-name"><?= html_escape($s['pelaksana_detail']['nama']) ?></div>
+                              <?php if (!empty($s['pelaksana_detail']['nama'])): ?>
+                                <div class="karyawan-name"><?= html_escape($s['pelaksana_detail']['nama']) ?></div>
+                              <?php else: ?>
+                                <div class="text-muted" style="font-size:11px; font-style:italic;">Pelaksana belum diisi</div>
+                              <?php endif; ?>
                             <?php else: ?>
                               <span class="text-muted">-</span>
                             <?php endif; ?>
@@ -553,6 +557,7 @@
                                 data-parent-kinerja="<?= html_escape($u['kinerja']) ?>" 
                                 data-kinerja="<?= html_escape($s['kinerja']) ?>" 
                                 data-indikator="<?= html_escape($s['indikator']) ?>" 
+                                data-dinas="<?= html_escape($s['dinas_id'] ?? '') ?>" 
                                 data-pelaksana="<?= html_escape($s['pelaksana']) ?>" 
                                 data-inovasi="<?= html_escape($s['inovasi_daerah']) ?>" 
                                 data-outcome="<?= html_escape($s['outcome_inovasi']) ?>" 
@@ -610,7 +615,11 @@
                             <div class="pelaksana-box">
                               <?php if (!empty($t['pelaksana_detail'])): ?>
                                 <div class="dinas-name"><?= html_escape($t['pelaksana_detail']['dinas']) ?></div>
-                                <div class="karyawan-name"><?= html_escape($t['pelaksana_detail']['nama']) ?></div>
+                                <?php if (!empty($t['pelaksana_detail']['nama'])): ?>
+                                  <div class="karyawan-name"><?= html_escape($t['pelaksana_detail']['nama']) ?></div>
+                                <?php else: ?>
+                                  <div class="text-muted" style="font-size:11px; font-style:italic;">Pelaksana belum diisi</div>
+                                <?php endif; ?>
                               <?php else: ?>
                                 <span class="text-muted">-</span>
                               <?php endif; ?>
@@ -631,6 +640,7 @@
                                   data-parent-kinerja="<?= html_escape($s['kinerja']) ?>" 
                                   data-kinerja="<?= html_escape($t['kinerja']) ?>" 
                                   data-indikator="<?= html_escape($t['indikator']) ?>" 
+                                  data-dinas="<?= html_escape($t['dinas_id'] ?? '') ?>" 
                                   data-pelaksana="<?= html_escape($t['pelaksana']) ?>" 
                                   data-inovasi="<?= html_escape($t['inovasi_daerah']) ?>" 
                                   data-outcome="<?= html_escape($t['outcome_inovasi']) ?>" 
@@ -688,7 +698,11 @@
                               <div class="pelaksana-box">
                                 <?php if (!empty($imm['pelaksana_detail'])): ?>
                                   <div class="dinas-name"><?= html_escape($imm['pelaksana_detail']['dinas']) ?></div>
-                                  <div class="karyawan-name"><?= html_escape($imm['pelaksana_detail']['nama']) ?></div>
+                                  <?php if (!empty($imm['pelaksana_detail']['nama'])): ?>
+                                    <div class="karyawan-name"><?= html_escape($imm['pelaksana_detail']['nama']) ?></div>
+                                  <?php else: ?>
+                                    <div class="text-muted" style="font-size:11px; font-style:italic;">Pelaksana belum diisi</div>
+                                  <?php endif; ?>
                                 <?php else: ?>
                                   <span class="text-muted">-</span>
                                 <?php endif; ?>
@@ -709,6 +723,7 @@
                                     data-parent-kinerja="<?= html_escape($t['kinerja']) ?>" 
                                     data-kinerja="<?= html_escape($imm['kinerja']) ?>" 
                                     data-indikator="<?= html_escape($imm['indikator']) ?>" 
+                                    data-dinas="<?= html_escape($imm['dinas_id'] ?? '') ?>" 
                                     data-pelaksana="<?= html_escape($imm['pelaksana']) ?>" 
                                     data-inovasi="<?= html_escape($imm['inovasi_daerah']) ?>" 
                                     data-outcome="<?= html_escape($imm['outcome_inovasi']) ?>" 
@@ -759,7 +774,11 @@
                                 <div class="pelaksana-box">
                                   <?php if (!empty($out['pelaksana_detail'])): ?>
                                     <div class="dinas-name"><?= html_escape($out['pelaksana_detail']['dinas']) ?></div>
-                                    <div class="karyawan-name"><?= html_escape($out['pelaksana_detail']['nama']) ?></div>
+                                    <?php if (!empty($out['pelaksana_detail']['nama'])): ?>
+                                      <div class="karyawan-name"><?= html_escape($out['pelaksana_detail']['nama']) ?></div>
+                                    <?php else: ?>
+                                      <div class="text-muted" style="font-size:11px; font-style:italic;">Pelaksana belum diisi</div>
+                                    <?php endif; ?>
                                   <?php else: ?>
                                     <span class="text-muted">-</span>
                                   <?php endif; ?>
@@ -774,6 +793,7 @@
                                       data-parent-kinerja="<?= html_escape($imm['kinerja']) ?>" 
                                       data-kinerja="<?= html_escape($out['kinerja']) ?>" 
                                       data-indikator="<?= html_escape($out['indikator']) ?>" 
+                                      data-dinas="<?= html_escape($out['dinas_id'] ?? '') ?>" 
                                       data-pelaksana="<?= html_escape($out['pelaksana']) ?>" 
                                       data-inovasi="<?= html_escape($out['inovasi_daerah']) ?>" 
                                       data-outcome="<?= html_escape($out['outcome_inovasi']) ?>" 
@@ -917,21 +937,21 @@
               <div class="form-group">
                 <label><b>Dinas / Instansi</b></label>
                 <div class="mb-2 text-muted small">
-                  <em>Pilih Dinas untuk memfilter Pelaksana</em>
+                  <em>Pilih Dinas / Instansi (Pelaksana boleh diisi belakangan)</em>
                 </div>
                 <select id="dinas_filter_l2" class="form-control select2-dinas" style="width: 100%;">
-                  <option value="">-- Semua Dinas --</option>
+                  <option value="">-- Pilih Dinas --</option>
                 </select>
               </div>
 
               <!-- Pelaksana dari Database -->
               <div class="form-group mt-3">
-                <label><b>Pelaksana / Urusan</b></label>
+                <label><b>Pelaksana / Urusan</b> <span class="text-muted font-weight-normal">(Opsional)</span></label>
                 <div class="mb-2 text-muted small">
-                  <em>Pilih Pelaksana (Level 4 - Karyawan)</em>
+                  <em>Opsional &mdash; boleh dikosongkan / diisi belakangan</em>
                 </div>
                 <select id="pelaksana_l2" class="form-control select2-pelaksana" style="width: 100%;">
-                  <option value="">-- Pilih Pelaksana --</option>
+                  <option value="">-- Pilih Pelaksana (Opsional) --</option>
                 </select>
               </div>
             </div>
@@ -1063,23 +1083,23 @@
             <div class="col-md-6">
               <!-- Dinas / Instansi -->
               <div class="form-group">
-                <label><b>Pilih Dinas / Instansi</b> <span class="text-danger">*</span></label>
+                <label><b>Dinas / Instansi</b></label>
                 <div class="mb-2 text-muted small">
-                  <em>Pilih Dinas terlebih dahulu untuk melihat Pelaksana</em>
+                  <em>Pilih Dinas / Instansi (Pelaksana boleh diisi belakangan)</em>
                 </div>
-                <select id="dinas_filter_l3" class="form-control select2-dinas" style="width: 100%;" required>
+                <select id="dinas_filter_l3" class="form-control select2-dinas" style="width: 100%;">
                   <option value="">-- Pilih Dinas --</option>
                 </select>
               </div>
 
               <!-- Pelaksana dari Database -->
               <div class="form-group mt-3" id="pelaksana_group_l3" style="display: none;">
-                <label><b>Pelaksana / Urusan</b></label>
+                <label><b>Pelaksana / Urusan</b> <span class="text-muted font-weight-normal">(Opsional)</span></label>
                 <div class="mb-2 text-muted small">
-                  <em>Pilih Pelaksana (Level 4 - Karyawan) dari Dinas terpilih</em>
+                  <em>Opsional &mdash; boleh dikosongkan / diisi belakangan</em>
                 </div>
                 <select id="pelaksana_l3" class="form-control select2-pelaksana" style="width: 100%;">
-                  <option value="">-- Pilih Pelaksana --</option>
+                  <option value="">-- Pilih Pelaksana (Opsional) --</option>
                 </select>
               </div>
             </div>
@@ -1211,23 +1231,23 @@
             <div class="col-md-6">
               <!-- Dinas / Instansi -->
               <div class="form-group">
-                <label><b>Pilih Dinas / Instansi</b> <span class="text-danger">*</span></label>
+                <label><b>Dinas / Instansi</b></label>
                 <div class="mb-2 text-muted small">
-                  <em>Pilih Dinas terlebih dahulu untuk melihat Pelaksana</em>
+                  <em>Pilih Dinas / Instansi (Pelaksana boleh diisi belakangan)</em>
                 </div>
-                <select id="dinas_filter_l4" class="form-control select2-dinas" style="width: 100%;" required>
+                <select id="dinas_filter_l4" class="form-control select2-dinas" style="width: 100%;">
                   <option value="">-- Pilih Dinas --</option>
                 </select>
               </div>
 
               <!-- Pelaksana dari Database -->
               <div class="form-group mt-3" id="pelaksana_group_l4" style="display: none;">
-                <label><b>Pelaksana / Urusan</b></label>
+                <label><b>Pelaksana / Urusan</b> <span class="text-muted font-weight-normal">(Opsional)</span></label>
                 <div class="mb-2 text-muted small">
-                  <em>Pilih Pelaksana (Level 4 - Karyawan) dari Dinas terpilih</em>
+                  <em>Opsional &mdash; boleh dikosongkan / diisi belakangan</em>
                 </div>
                 <select id="pelaksana_l4" class="form-control select2-pelaksana" style="width: 100%;">
-                  <option value="">-- Pilih Pelaksana --</option>
+                  <option value="">-- Pilih Pelaksana (Opsional) --</option>
                 </select>
               </div>
             </div>
@@ -1359,23 +1379,23 @@
             <div class="col-md-6">
               <!-- Dinas / Instansi -->
               <div class="form-group">
-                <label><b>Pilih Dinas / Instansi</b> <span class="text-danger">*</span></label>
+                <label><b>Dinas / Instansi</b></label>
                 <div class="mb-2 text-muted small">
-                  <em>Pilih Dinas terlebih dahulu untuk melihat Pelaksana</em>
+                  <em>Pilih Dinas / Instansi (Pelaksana boleh diisi belakangan)</em>
                 </div>
-                <select id="dinas_filter_l5" class="form-control select2-dinas" style="width: 100%;" required>
+                <select id="dinas_filter_l5" class="form-control select2-dinas" style="width: 100%;">
                   <option value="">-- Pilih Dinas --</option>
                 </select>
               </div>
 
               <!-- Pelaksana dari Database -->
               <div class="form-group mt-3" id="pelaksana_group_l5" style="display: none;">
-                <label><b>Pelaksana / Urusan</b></label>
+                <label><b>Pelaksana / Urusan</b> <span class="text-muted font-weight-normal">(Opsional)</span></label>
                 <div class="mb-2 text-muted small">
-                  <em>Pilih Pelaksana (Level 4 - Karyawan) dari Dinas terpilih</em>
+                  <em>Opsional &mdash; boleh dikosongkan / diisi belakangan</em>
                 </div>
                 <select id="pelaksana_l5" class="form-control select2-pelaksana" style="width: 100%;">
-                  <option value="">-- Pilih Pelaksana --</option>
+                  <option value="">-- Pilih Pelaksana (Opsional) --</option>
                 </select>
               </div>
             </div>
@@ -1689,6 +1709,7 @@ $(document).ready(function() {
     let parentKinerja = $(this).attr('data-parent-kinerja') || '';
     let kinerja = $(this).attr('data-kinerja') || '';
     let indikator = $(this).attr('data-indikator') || '';
+    let dinasId = $(this).attr('data-dinas') || '';
     let pelaksanaId = $(this).attr('data-pelaksana') || '';
     let inovasi = $(this).attr('data-inovasi') || '';
     let outcome = $(this).attr('data-outcome') || '';
@@ -1727,13 +1748,13 @@ $(document).ready(function() {
     if (pelaksanaId) {
       $.post(BaseURL + 'Daerah/get_pelaksana_detail', { id: pelaksanaId }, function(data) {
         let res = (typeof data === 'string') ? JSON.parse(data) : data;
-        let dId = (res && res.dinas_id) ? res.dinas_id.split(',')[0] : '';
+        let dId = dinasId || ((res && res.dinas_id) ? res.dinas_id.split(',')[0] : '');
         loadDinas(2, dId);
-        setTimeout(() => { loadPelaksana(2, dId, pelaksanaId); }, 400);
-      }).fail(() => { loadDinas(2, ''); loadPelaksana(2, '', pelaksanaId); });
+        loadPelaksana(2, dId, pelaksanaId);
+      }).fail(() => { loadDinas(2, dinasId); loadPelaksana(2, dinasId, pelaksanaId); });
     } else {
-      loadDinas(2, '');
-      loadPelaksana(2, '', '');
+      loadDinas(2, dinasId);
+      loadPelaksana(2, dinasId, '');
     }
 
     $('#modalLevel2').modal('show');
@@ -1743,6 +1764,7 @@ $(document).ready(function() {
     let id = $('#id_level2').val();
     let ultimate = $('#ultimate_id').val();
     let kinerja = $('#kinerja_level2').val().trim();
+    let dinasId = $('#dinas_filter_l2').val() || '';
     let pelaksana = $('#pelaksana_l2').val();
     if (!kinerja) { alert('Kinerja wajib diisi!'); return; }
 
@@ -1765,7 +1787,7 @@ $(document).ready(function() {
     $(this).prop('disabled', true).text('Menyimpan...');
     $.post(BaseURL + 'Daerah/Intermediate_sektor_simpan', {
       id: id, ultimate_id: ultimate, ultimate_outcome_id: ultimate, kinerja: kinerja,
-      indikator: indikator, pelaksana: pelaksana || null,
+      indikator: indikator, dinas_id: dinasId || null, pelaksana: pelaksana || null,
       inovasi_daerah: inovasi.join('|||'), outcome_inovasi: outcome.join('|||'),
       output_inovasi: output.join('|||'), crosscutting: crosscut.length ? crosscut : null
     }, function(res) {
@@ -1808,6 +1830,7 @@ $(document).ready(function() {
     let parentKinerja = $(this).attr('data-parent-kinerja') || '';
     let kinerja = $(this).attr('data-kinerja') || '';
     let indikator = $(this).attr('data-indikator') || '';
+    let dinasId = $(this).attr('data-dinas') || '';
     let pelaksanaId = $(this).attr('data-pelaksana') || '';
     let inovasi = $(this).attr('data-inovasi') || '';
     let outcome = $(this).attr('data-outcome') || '';
@@ -1846,13 +1869,13 @@ $(document).ready(function() {
     if (pelaksanaId) {
       $.post(BaseURL + 'Daerah/get_pelaksana_taktikal_detail', { id: pelaksanaId }, function(data) {
         let res = (typeof data === 'string') ? JSON.parse(data) : data;
-        let dId = (res && res.dinas_id) ? res.dinas_id.split(',')[0] : '';
+        let dId = dinasId || ((res && res.dinas_id) ? res.dinas_id.split(',')[0] : '');
         loadDinas(3, dId);
-        setTimeout(() => { loadPelaksana(3, dId, pelaksanaId); }, 400);
-      }).fail(() => { loadDinas(3, ''); loadPelaksana(3, '', pelaksanaId); });
+        loadPelaksana(3, dId, pelaksanaId);
+      }).fail(() => { loadDinas(3, dinasId); loadPelaksana(3, dinasId, pelaksanaId); });
     } else {
-      loadDinas(3, '');
-      loadPelaksana(3, '', '');
+      loadDinas(3, dinasId);
+      loadPelaksana(3, dinasId, '');
     }
 
     $('#modalLevel3').modal('show');
@@ -1862,6 +1885,7 @@ $(document).ready(function() {
     let id = $('#id_level3').val();
     let sektor = $('#sektor_id').val();
     let kinerja = $('#kinerja_level3').val().trim();
+    let dinasId = $('#dinas_filter_l3').val() || '';
     let pelaksana = $('#pelaksana_l3').val();
     if (!kinerja) { alert('Kinerja wajib diisi!'); return; }
 
@@ -1884,7 +1908,7 @@ $(document).ready(function() {
     $(this).prop('disabled', true).text('Menyimpan...');
     $.post(BaseURL + 'Daerah/Intermediate_taktikal_simpan', {
       id: id, sektor_id: sektor, intermediate_sektor_id: sektor, kinerja: kinerja,
-      indikator: indikator, pelaksana: pelaksana || null,
+      indikator: indikator, dinas_id: dinasId || null, pelaksana: pelaksana || null,
       inovasi_daerah: inovasi.join('|||'), outcome_inovasi: outcome.join('|||'),
       output_inovasi: output.join('|||'), crosscutting: crosscut.length ? crosscut : null
     }, function(res) {
@@ -1927,6 +1951,7 @@ $(document).ready(function() {
     let parentKinerja = $(this).attr('data-parent-kinerja') || '';
     let kinerja = $(this).attr('data-kinerja') || '';
     let indikator = $(this).attr('data-indikator') || '';
+    let dinasId = $(this).attr('data-dinas') || '';
     let pelaksanaId = $(this).attr('data-pelaksana') || '';
     let inovasi = $(this).attr('data-inovasi') || '';
     let outcome = $(this).attr('data-outcome') || '';
@@ -1965,13 +1990,13 @@ $(document).ready(function() {
     if (pelaksanaId) {
       $.post(BaseURL + 'Daerah/get_pelaksana_immediate_detail', { id: pelaksanaId }, function(data) {
         let res = (typeof data === 'string') ? JSON.parse(data) : data;
-        let dId = (res && res.dinas_id) ? res.dinas_id.split(',')[0] : '';
+        let dId = dinasId || ((res && res.dinas_id) ? res.dinas_id.split(',')[0] : '');
         loadDinas(4, dId);
-        setTimeout(() => { loadPelaksana(4, dId, pelaksanaId); }, 400);
-      }).fail(() => { loadDinas(4, ''); loadPelaksana(4, '', pelaksanaId); });
+        loadPelaksana(4, dId, pelaksanaId);
+      }).fail(() => { loadDinas(4, dinasId); loadPelaksana(4, dinasId, pelaksanaId); });
     } else {
-      loadDinas(4, '');
-      loadPelaksana(4, '', '');
+      loadDinas(4, dinasId);
+      loadPelaksana(4, dinasId, '');
     }
 
     $('#modalLevel4').modal('show');
@@ -1981,6 +2006,7 @@ $(document).ready(function() {
     let id = $('#id_level4').val();
     let taktikal = $('#taktikal_id').val();
     let kinerja = $('#kinerja_level4').val().trim();
+    let dinasId = $('#dinas_filter_l4').val() || '';
     let pelaksana = $('#pelaksana_l4').val();
     if (!kinerja) { alert('Kinerja wajib diisi!'); return; }
 
@@ -2003,7 +2029,7 @@ $(document).ready(function() {
     $(this).prop('disabled', true).text('Menyimpan...');
     $.post(BaseURL + 'Daerah/Immediate_outcome_simpan', {
       id: id, taktikal_id: taktikal, intermediate_taktikal_id: taktikal, kinerja: kinerja,
-      indikator: indikator, pelaksana: pelaksana || null,
+      indikator: indikator, dinas_id: dinasId || null, pelaksana: pelaksana || null,
       inovasi_daerah: inovasi.join('|||'), outcome_inovasi: outcome.join('|||'),
       output_inovasi: output.join('|||'), crosscutting: crosscut.length ? crosscut : null
     }, function(res) {
@@ -2046,6 +2072,7 @@ $(document).ready(function() {
     let parentKinerja = $(this).attr('data-parent-kinerja') || '';
     let kinerja = $(this).attr('data-kinerja') || '';
     let indikator = $(this).attr('data-indikator') || '';
+    let dinasId = $(this).attr('data-dinas') || '';
     let pelaksanaId = $(this).attr('data-pelaksana') || '';
     let inovasi = $(this).attr('data-inovasi') || '';
     let outcome = $(this).attr('data-outcome') || '';
@@ -2084,13 +2111,13 @@ $(document).ready(function() {
     if (pelaksanaId) {
       $.post(BaseURL + 'Daerah/get_pelaksana_output_detail', { id: pelaksanaId }, function(data) {
         let res = (typeof data === 'string') ? JSON.parse(data) : data;
-        let dId = (res && res.dinas_id) ? res.dinas_id.split(',')[0] : '';
+        let dId = dinasId || ((res && res.dinas_id) ? res.dinas_id.split(',')[0] : '');
         loadDinas(5, dId);
-        setTimeout(() => { loadPelaksana(5, dId, pelaksanaId); }, 400);
-      }).fail(() => { loadDinas(5, ''); loadPelaksana(5, '', pelaksanaId); });
+        loadPelaksana(5, dId, pelaksanaId);
+      }).fail(() => { loadDinas(5, dinasId); loadPelaksana(5, dinasId, pelaksanaId); });
     } else {
-      loadDinas(5, '');
-      loadPelaksana(5, '', '');
+      loadDinas(5, dinasId);
+      loadPelaksana(5, dinasId, '');
     }
 
     $('#modalLevel5').modal('show');
@@ -2100,6 +2127,7 @@ $(document).ready(function() {
     let id = $('#id_level5').val();
     let immediate = $('#immediate_id').val();
     let kinerja = $('#kinerja_level5').val().trim();
+    let dinasId = $('#dinas_filter_l5').val() || '';
     let pelaksana = $('#pelaksana_l5').val();
     if (!kinerja) { alert('Kinerja wajib diisi!'); return; }
 
@@ -2122,7 +2150,7 @@ $(document).ready(function() {
     $(this).prop('disabled', true).text('Menyimpan...');
     $.post(BaseURL + 'Daerah/Output_simpan', {
       id: id, immediate_id: immediate, immediate_outcome_id: immediate, kinerja: kinerja,
-      indikator: indikator, pelaksana: pelaksana || null,
+      indikator: indikator, dinas_id: dinasId || null, pelaksana: pelaksana || null,
       inovasi_daerah: inovasi.join('|||'), outcome_inovasi: outcome.join('|||'),
       output_inovasi: output.join('|||'), crosscutting: crosscut.length ? crosscut : null
     }, function(res) {

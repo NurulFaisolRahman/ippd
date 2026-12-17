@@ -280,6 +280,22 @@
                                                 </td>
                                                 <td class="align-middle">
                                                     <?= nl2br(html_escape($row['kinerja'] ?? '—')) ?>
+                                                    <?php if (!empty($row['nama_dinas']) || !empty($row['nama_pelaksana'])): ?>
+                                                        <br>
+                                                        <small class="text-muted">
+                                                            <?php if (!empty($row['nama_dinas'])): ?>
+                                                                <i class="fa fa-building"></i> <?= html_escape($row['nama_dinas']) ?>
+                                                                <?php if (!empty($row['nama_pelaksana'])): ?>
+                                                                    |
+                                                                <?php elseif (empty($row['pelaksana'])): ?>
+                                                                    <span class="text-warning">(Pelaksana belum diisi)</span>
+                                                                <?php endif; ?>
+                                                            <?php endif; ?>
+                                                            <?php if (!empty($row['nama_pelaksana'])): ?>
+                                                                <i class="fa fa-user"></i> <?= html_escape($row['nama_pelaksana']) ?>
+                                                            <?php endif; ?>
+                                                        </small>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <?php if ($IsRole4): ?>
                                                     <td class="text-center align-middle">
@@ -386,9 +402,9 @@
 
                             <!-- PELAKSANA -->
                             <div class="form-group" id="PelaksanaGroup" style="display: none;">
-                                <label><b>Pelaksana / Urusan</b></label>
+                                <label><b>Pelaksana / Urusan <span class="text-muted font-weight-normal">(Opsional)</span></b></label>
                                 <select id="Pelaksana" class="form-control select2-pelaksana" style="width: 100%;">
-                                    <option value="">-- Pilih Pelaksana --</option>
+                                    <option value="">-- Pilih Pelaksana (Opsional) --</option>
                                 </select>
                             </div>
                         </div>
@@ -925,9 +941,11 @@ $(document).ready(function() {
                 $('#output-container').empty();
                 $('#crosscutting-body').empty();
                 
-                loadDinasOptions('');
-                
-                if (data.pelaksana) {
+                let savedDinasId = data.dinas_id || '';
+                if (savedDinasId) {
+                    loadDinasOptions(savedDinasId);
+                    loadPelaksanaByDinas(savedDinasId, data.pelaksana || '');
+                } else if (data.pelaksana) {
                     $.ajax({
                         url: BaseURL + 'Instansi/Immediate_outcome_pd_get_pelaksana_detail',
                         type: 'POST',
@@ -937,14 +955,19 @@ $(document).ready(function() {
                             if (detail && detail.dinas_id) {
                                 let dinasIds = detail.dinas_id.split(',');
                                 if (dinasIds.length > 0 && dinasIds[0]) {
-                                    $('#DinasFilter').val(dinasIds[0]).trigger('change');
-                                    setTimeout(function() {
-                                        loadPelaksanaByDinas(dinasIds[0], data.pelaksana);
-                                    }, 500);
+                                    loadDinasOptions(dinasIds[0]);
+                                    loadPelaksanaByDinas(dinasIds[0], data.pelaksana);
+                                    return;
                                 }
                             }
+                            loadDinasOptions('');
+                        },
+                        error: function() {
+                            loadDinasOptions('');
                         }
                     });
+                } else {
+                    loadDinasOptions('');
                 }
                 
                 // Indikator
@@ -1012,7 +1035,8 @@ $(document).ready(function() {
         let id = $('#id_level3').val();
         let intermediate_id = $('#IntermediateId').val();
         let kinerja = $('#kinerja').val().trim();
-        let pelaksana_id = $('#Pelaksana').val();
+        let dinas_id = $('#DinasFilter').val() || '';
+        let pelaksana_id = $('#Pelaksana').val() || '';
         
         if (!kinerja) {
             alert('Kinerja wajib diisi!');
@@ -1062,6 +1086,7 @@ $(document).ready(function() {
                 id: id,
                 intermediate_id: intermediate_id,
                 kinerja: kinerja,
+                dinas_id: dinas_id,
                 pelaksana: pelaksana_id,
                 indikator: indikator,
                 inovasi_daerah: inovasi,

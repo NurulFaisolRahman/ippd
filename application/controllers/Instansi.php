@@ -5535,6 +5535,8 @@ public function Ultimate_outcome_pd()
         }
     }
     $data['PelaksanaData'] = $pelaksanaMap;
+    $dinasMap = $KodeWilayah ? $this->_getDinasMapPD($KodeWilayah) : [];
+    $this->_ensurePohonKinerjaPDDinasColumn();
 
     // ========== AMBIL SELURUH DATA 4 LEVEL POHON KINERJA PD ==========
     $ultimate = [];
@@ -5592,7 +5594,7 @@ public function Ultimate_outcome_pd()
         $outByParent = [];
         foreach ($output as $o) {
             $pId = $o['immediate_outcome_id'] ?? 0;
-            $o['pelaksana_detail'] = !empty($o['pelaksana']) && isset($pelaksanaMap[$o['pelaksana']]) ? $pelaksanaMap[$o['pelaksana']] : null;
+            $o['pelaksana_detail'] = $this->_buildPelaksanaDetailPD($o, $pelaksanaMap, $dinasMap);
             $outByParent[$pId][] = $o;
         }
 
@@ -5600,7 +5602,7 @@ public function Ultimate_outcome_pd()
         $immByParent = [];
         foreach ($immediate as $imm) {
             $pId = $imm['intermediate_outcome_id'] ?? 0;
-            $imm['pelaksana_detail'] = !empty($imm['pelaksana']) && isset($pelaksanaMap[$imm['pelaksana']]) ? $pelaksanaMap[$imm['pelaksana']] : null;
+            $imm['pelaksana_detail'] = $this->_buildPelaksanaDetailPD($imm, $pelaksanaMap, $dinasMap);
             $imm['output'] = $outByParent[$imm['id']] ?? [];
             $immByParent[$pId][] = $imm;
         }
@@ -5609,7 +5611,7 @@ public function Ultimate_outcome_pd()
         $intByParent = [];
         foreach ($intermediate as $inter) {
             $pId = $inter['ultimate_outcome_id'] ?? 0;
-            $inter['pelaksana_detail'] = !empty($inter['pelaksana']) && isset($pelaksanaMap[$inter['pelaksana']]) ? $pelaksanaMap[$inter['pelaksana']] : null;
+            $inter['pelaksana_detail'] = $this->_buildPelaksanaDetailPD($inter, $pelaksanaMap, $dinasMap);
             $inter['immediate'] = $immByParent[$inter['id']] ?? [];
             $intByParent[$pId][] = $inter;
         }
@@ -5992,14 +5994,17 @@ public function Intermediate_outcome_pd()
     $data['items'] = [];
     
     if ($KodeWilayah) {
+        $this->_ensurePohonKinerjaPDDinasColumn();
         $sql_items = "
             SELECT 
                 i.*,
                 u.kinerja as ultimate_kinerja,
-                a.nama as nama_instansi
+                a.nama as nama_instansi,
+                ad.nama as nama_dinas
             FROM intermediate_outcome_pd i
             LEFT JOIN ultimate_outcome_pd u ON u.id = i.ultimate_outcome_id AND u.deleted_at IS NULL
             LEFT JOIN akun_instansi a ON a.id = i.id_instansi
+            LEFT JOIN akun_instansi ad ON ad.id = i.dinas_id
             WHERE i.kode_wilayah = ?
                 AND i.deleted_at IS NULL
         ";
@@ -6195,10 +6200,12 @@ public function Intermediate_outcome_pd_simpan()
         return;
     }
     
+    $this->_ensurePohonKinerjaPDDinasColumn();
     $id = (int)$this->input->post('id', TRUE);
     $ultimate_id = (int)$this->input->post('ultimate_id', TRUE);
     $kinerja = trim($this->input->post('kinerja', TRUE));
     $pelaksana_id = $this->input->post('pelaksana', TRUE);
+    $dinas_id = $this->input->post('dinas_id', TRUE);
     
     // Ambil data array
     $indikator_arr = $this->input->post('indikator', TRUE);
@@ -6210,6 +6217,12 @@ public function Intermediate_outcome_pd_simpan()
     
     if (empty($kinerja)) {
         echo json_encode(['status' => 'error', 'message' => 'Kinerja wajib diisi']);
+        return;
+    }
+
+    $resolved = $this->_resolvePohonKinerjaPDDinasPelaksana($kode_wilayah, $dinas_id, $pelaksana_id);
+    if (!$resolved['ok']) {
+        echo json_encode(['status' => 'error', 'message' => $resolved['message']]);
         return;
     }
     
@@ -6257,7 +6270,8 @@ public function Intermediate_outcome_pd_simpan()
                         'ultimate_outcome_id' => $ultimate_id ?: NULL,
                         'kinerja' => $kinerja,
                         'indikator' => $indikator,
-                        'pelaksana' => $pelaksana_id ?: NULL,
+                        'pelaksana' => $resolved['pelaksana_id'],
+                        'dinas_id' => $resolved['dinas_id'],
                         'inovasi_daerah' => $inovasi,
                         'outcome_inovasi' => $outcome,
                         'output_inovasi' => $output,
@@ -6286,7 +6300,8 @@ public function Intermediate_outcome_pd_simpan()
                 'ultimate_outcome_id' => $ultimate_id ?: NULL,
                 'kinerja' => $kinerja,
                 'indikator' => $indikator,
-                'pelaksana' => $pelaksana_id ?: NULL,
+                'pelaksana' => $resolved['pelaksana_id'],
+                'dinas_id' => $resolved['dinas_id'],
                 'inovasi_daerah' => $inovasi,
                 'outcome_inovasi' => $outcome,
                 'output_inovasi' => $output,
@@ -6524,14 +6539,17 @@ public function Immediate_outcome_pd()
     $data['items'] = [];
     
     if ($KodeWilayah) {
+        $this->_ensurePohonKinerjaPDDinasColumn();
         $sql_items = "
             SELECT 
                 i.*,
                 inter.kinerja as intermediate_kinerja,
-                a.nama as nama_instansi
+                a.nama as nama_instansi,
+                ad.nama as nama_dinas
             FROM immediate_outcome_pd i
             LEFT JOIN intermediate_outcome_pd inter ON inter.id = i.intermediate_outcome_id AND inter.deleted_at IS NULL
             LEFT JOIN akun_instansi a ON a.id = i.id_instansi
+            LEFT JOIN akun_instansi ad ON ad.id = i.dinas_id
             WHERE i.kode_wilayah = ?
                 AND i.deleted_at IS NULL
         ";
@@ -6727,10 +6745,12 @@ public function Immediate_outcome_pd_simpan()
         return;
     }
     
+    $this->_ensurePohonKinerjaPDDinasColumn();
     $id = (int)$this->input->post('id', TRUE);
     $intermediate_id = (int)$this->input->post('intermediate_id', TRUE);
     $kinerja = trim($this->input->post('kinerja', TRUE));
     $pelaksana_id = $this->input->post('pelaksana', TRUE);
+    $dinas_id = $this->input->post('dinas_id', TRUE);
     
     // Ambil data array
     $indikator_arr = $this->input->post('indikator', TRUE);
@@ -6742,6 +6762,12 @@ public function Immediate_outcome_pd_simpan()
     
     if (empty($kinerja)) {
         echo json_encode(['status' => 'error', 'message' => 'Kinerja wajib diisi']);
+        return;
+    }
+
+    $resolved = $this->_resolvePohonKinerjaPDDinasPelaksana($kode_wilayah, $dinas_id, $pelaksana_id);
+    if (!$resolved['ok']) {
+        echo json_encode(['status' => 'error', 'message' => $resolved['message']]);
         return;
     }
     
@@ -6789,7 +6815,8 @@ public function Immediate_outcome_pd_simpan()
                         'intermediate_outcome_id' => $intermediate_id ?: NULL,
                         'kinerja' => $kinerja,
                         'indikator' => $indikator,
-                        'pelaksana' => $pelaksana_id ?: NULL,
+                        'pelaksana' => $resolved['pelaksana_id'],
+                        'dinas_id' => $resolved['dinas_id'],
                         'inovasi_daerah' => $inovasi,
                         'outcome_inovasi' => $outcome,
                         'output_inovasi' => $output,
@@ -6818,7 +6845,8 @@ public function Immediate_outcome_pd_simpan()
                 'intermediate_outcome_id' => $intermediate_id ?: NULL,
                 'kinerja' => $kinerja,
                 'indikator' => $indikator,
-                'pelaksana' => $pelaksana_id ?: NULL,
+                'pelaksana' => $resolved['pelaksana_id'],
+                'dinas_id' => $resolved['dinas_id'],
                 'inovasi_daerah' => $inovasi,
                 'outcome_inovasi' => $outcome,
                 'output_inovasi' => $output,
@@ -7056,14 +7084,17 @@ public function Output_pd()
     $data['items'] = [];
     
     if ($KodeWilayah) {
+        $this->_ensurePohonKinerjaPDDinasColumn();
         $sql_items = "
             SELECT 
                 o.*,
                 imm.kinerja as immediate_kinerja,
-                a.nama as nama_instansi
+                a.nama as nama_instansi,
+                ad.nama as nama_dinas
             FROM output_pd o
             LEFT JOIN immediate_outcome_pd imm ON imm.id = o.immediate_outcome_id AND imm.deleted_at IS NULL
             LEFT JOIN akun_instansi a ON a.id = o.id_instansi
+            LEFT JOIN akun_instansi ad ON ad.id = o.dinas_id
             WHERE o.kode_wilayah = ?
                 AND o.deleted_at IS NULL
         ";
@@ -7258,10 +7289,12 @@ public function Output_pd_simpan()
         return;
     }
     
+    $this->_ensurePohonKinerjaPDDinasColumn();
     $id = (int)$this->input->post('id', TRUE);
     $immediate_id = (int)$this->input->post('immediate_id', TRUE);
     $kinerja = trim($this->input->post('kinerja', TRUE));
     $pelaksana_id = $this->input->post('pelaksana', TRUE);
+    $dinas_id = $this->input->post('dinas_id', TRUE);
     
     // Ambil data array
     $indikator_arr = $this->input->post('indikator', TRUE);
@@ -7273,6 +7306,12 @@ public function Output_pd_simpan()
     
     if (empty($kinerja)) {
         echo json_encode(['status' => 'error', 'message' => 'Kinerja wajib diisi']);
+        return;
+    }
+
+    $resolved = $this->_resolvePohonKinerjaPDDinasPelaksana($kode_wilayah, $dinas_id, $pelaksana_id);
+    if (!$resolved['ok']) {
+        echo json_encode(['status' => 'error', 'message' => $resolved['message']]);
         return;
     }
     
@@ -7320,7 +7359,8 @@ public function Output_pd_simpan()
                         'immediate_outcome_id' => $immediate_id ?: NULL,
                         'kinerja' => $kinerja,
                         'indikator' => $indikator,
-                        'pelaksana' => $pelaksana_id ?: NULL,
+                        'pelaksana' => $resolved['pelaksana_id'],
+                        'dinas_id' => $resolved['dinas_id'],
                         'inovasi_daerah' => $inovasi,
                         'outcome_inovasi' => $outcome,
                         'output_inovasi' => $output,
@@ -7349,7 +7389,8 @@ public function Output_pd_simpan()
                 'immediate_outcome_id' => $immediate_id ?: NULL,
                 'kinerja' => $kinerja,
                 'indikator' => $indikator,
-                'pelaksana' => $pelaksana_id ?: NULL,
+                'pelaksana' => $resolved['pelaksana_id'],
+                'dinas_id' => $resolved['dinas_id'],
                 'inovasi_daerah' => $inovasi,
                 'outcome_inovasi' => $outcome,
                 'output_inovasi' => $output,
@@ -7650,13 +7691,16 @@ public function TampilPohonKinerjaPD()
     // ==============================
     // 7. AMBIL INTERMEDIATE OUTCOME (LEVEL 2)
     // ==============================
+    $this->_ensurePohonKinerjaPDDinasColumn();
+    $dinasMap = $KodeWilayah ? $this->_getDinasMapPD($KodeWilayah) : [];
     $intermediate = [];
     if ($KodeWilayah) {
         $query = $this->db->select('
                 i.id, 
                 i.kinerja as nama, 
                 i.indikator, 
-                i.pelaksana, 
+                i.pelaksana,
+                i.dinas_id,
                 i.inovasi_daerah, 
                 i.outcome_inovasi, 
                 i.output_inovasi,
@@ -7692,6 +7736,7 @@ public function TampilPohonKinerjaPD()
                 i.kinerja as nama, 
                 i.indikator, 
                 i.pelaksana,
+                i.dinas_id,
                 i.inovasi_daerah, 
                 i.outcome_inovasi, 
                 i.output_inovasi,
@@ -7727,6 +7772,7 @@ public function TampilPohonKinerjaPD()
                 o.kinerja as nama, 
                 o.indikator, 
                 o.pelaksana,
+                o.dinas_id,
                 o.inovasi_daerah, 
                 o.outcome_inovasi, 
                 o.output_inovasi,
@@ -7765,9 +7811,9 @@ public function TampilPohonKinerjaPD()
     // ==============================
     // 11. PERKAYA DATA DENGAN DETAIL PELAKSANA
     // ==============================
-    $intermediate = $this->enrichWithPelaksanaDetail($intermediate, $pelaksanaMap);
-    $immediate = $this->enrichWithPelaksanaDetail($immediate, $pelaksanaMap);
-    $output = $this->enrichWithPelaksanaDetail($output, $pelaksanaMap);
+    $intermediate = $this->enrichWithPelaksanaDetail($intermediate, $pelaksanaMap, $dinasMap);
+    $immediate = $this->enrichWithPelaksanaDetail($immediate, $pelaksanaMap, $dinasMap);
+    $output = $this->enrichWithPelaksanaDetail($output, $pelaksanaMap, $dinasMap);
     
     // ==============================
     // 12. STRUKTURKAN DATA UNTUK TREE
@@ -7789,16 +7835,118 @@ public function TampilPohonKinerjaPD()
 }
 
 /**
+ * Pastikan kolom dinas_id tersedia pada seluruh tabel pohon kinerja PD
+ */
+private function _ensurePohonKinerjaPDDinasColumn()
+{
+    $tables = ['intermediate_outcome_pd', 'immediate_outcome_pd', 'output_pd'];
+    foreach ($tables as $tbl) {
+        if ($this->db->table_exists($tbl) && !$this->db->field_exists('dinas_id', $tbl)) {
+            $this->db->query("ALTER TABLE `{$tbl}` ADD COLUMN `dinas_id` INT(11) NULL DEFAULT NULL AFTER `pelaksana`");
+        }
+    }
+}
+
+/**
+ * Mapping id dinas (akun_instansi) ke nama dinas
+ */
+private function _getDinasMapPD($kodeWilayah)
+{
+    $rows = $this->db
+        ->select('id, nama')
+        ->from('akun_instansi')
+        ->where('kodewilayah', $kodeWilayah)
+        ->where('deleted_at IS NULL')
+        ->get()
+        ->result_array();
+    $map = [];
+    foreach ($rows as $r) {
+        $map[(int)$r['id']] = $r['nama'];
+    }
+    return $map;
+}
+
+/**
+ * Validasi & normalisasi pasangan dinas_id dan pelaksana PD (pelaksana opsional)
+ */
+private function _resolvePohonKinerjaPDDinasPelaksana($kodeWilayah, $dinas_id, $pelaksana_id)
+{
+    $dinasId = (int)$dinas_id;
+    $pelaksanaId = (int)$pelaksana_id;
+
+    if ($pelaksanaId > 0) {
+        $row = $this->db
+            ->select('id, dinas_id')
+            ->where('id', $pelaksanaId)
+            ->where('kodewilayah', $kodeWilayah)
+            ->where('deleted_at IS NULL')
+            ->get('akun_karyawan')
+            ->row_array();
+        if (!$row) {
+            return ['ok' => false, 'message' => 'Pelaksana tidak valid atau tidak ditemukan'];
+        }
+        if ($dinasId <= 0 && !empty($row['dinas_id'])) {
+            $parts = array_filter(array_map('trim', explode(',', $row['dinas_id'])));
+            if (!empty($parts)) {
+                $dinasId = (int)$parts[0];
+            }
+        }
+    }
+
+    if ($dinasId > 0) {
+        $existsDinas = $this->db
+            ->where('id', $dinasId)
+            ->where('kodewilayah', $kodeWilayah)
+            ->where('deleted_at IS NULL')
+            ->count_all_results('akun_instansi');
+        if (!$existsDinas) {
+            return ['ok' => false, 'message' => 'Dinas / Instansi tidak valid atau tidak ditemukan'];
+        }
+    }
+
+    return [
+        'ok' => true,
+        'dinas_id' => $dinasId > 0 ? $dinasId : NULL,
+        'pelaksana_id' => $pelaksanaId > 0 ? $pelaksanaId : NULL
+    ];
+}
+
+/**
+ * Bangun detail pelaksana / dinas untuk item pohon kinerja PD
+ */
+private function _buildPelaksanaDetailPD($item, $pelaksanaMap, $dinasMap = [])
+{
+    $dinasId = !empty($item['dinas_id']) ? (int)$item['dinas_id'] : 0;
+    $dinasNama = ($dinasId > 0 && isset($dinasMap[$dinasId])) ? $dinasMap[$dinasId] : '';
+
+    if (!empty($item['pelaksana']) && isset($pelaksanaMap[$item['pelaksana']])) {
+        $detail = $pelaksanaMap[$item['pelaksana']];
+        if ($dinasNama !== '' && (empty($detail['dinas']) || $detail['dinas'] === '-')) {
+            $detail['dinas'] = $dinasNama;
+        }
+        return $detail;
+    }
+
+    if ($dinasNama !== '') {
+        return [
+            'nama' => '',
+            'nip' => '',
+            'jabatan' => '',
+            'dinas_id' => $dinasId,
+            'dinas' => $dinasNama
+        ];
+    }
+
+    return null;
+}
+
+/**
  * Memperkaya data dengan detail pelaksana
  */
-private function enrichWithPelaksanaDetail($items, $pelaksanaMap)
+private function enrichWithPelaksanaDetail($items, $pelaksanaMap, $dinasMap = [])
 {
     foreach ($items as &$item) {
-        if (!empty($item['pelaksana']) && isset($pelaksanaMap[$item['pelaksana']])) {
-            $item['pelaksana_detail'] = $pelaksanaMap[$item['pelaksana']];
-        } else {
-            $item['pelaksana_detail'] = null;
-        }
+        $item['pelaksana_detail'] = $this->_buildPelaksanaDetailPD($item, $pelaksanaMap, $dinasMap);
         
         // Parse crosscutting JSON jika diperlukan
         if (!empty($item['crosscutting_pd']) && is_string($item['crosscutting_pd'])) {
