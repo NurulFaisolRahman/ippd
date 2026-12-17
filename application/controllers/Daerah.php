@@ -14789,28 +14789,16 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             }
 
             /**
-             * Normalisasi label jabatan/nama pimpinan daerah (menyamakan wali kota -> walikota)
+             * Daftar ID akun_instansi untuk entitas Pimpinan Daerah pada suatu wilayah
              */
-            private function _normalizePimpinanKey($text)
-            {
-                $clean = strtolower(trim((string)$text));
-                $clean = preg_replace('/\s+/', ' ', $clean);
-                if ($clean === 'wali kota') return 'walikota';
-                if ($clean === 'wakil wali kota') return 'wakil walikota';
-                return $clean;
-            }
-
-            /**
-             * Peta id => ['nama' => ..., 'key' => ...] untuk entitas Pimpinan Daerah di akun_instansi
-             */
-            private function _getPimpinanDaerahInstansiMap($kodewilayah)
+            private function _getPimpinanDaerahInstansiIds($kodewilayah)
             {
                 $quotedNames = array_map(function($n) {
                     return $this->db->escape($n);
                 }, $this->_getPimpinanDaerahNamesLower());
 
                 $rows = $this->db
-                    ->select('id, nama')
+                    ->select('id')
                     ->from('akun_instansi')
                     ->where('kodewilayah', $kodewilayah)
                     ->where('deleted_at IS NULL')
@@ -14818,56 +14806,37 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     ->get()
                     ->result_array();
 
-                $map = [];
-                foreach ($rows as $row) {
-                    $map[(int)$row['id']] = [
-                        'nama' => $row['nama'],
-                        'key'  => $this->_normalizePimpinanKey($row['nama'])
-                    ];
-                }
-                return $map;
+                return array_map('intval', array_column($rows, 'id'));
             }
 
             /**
-             * Daftar ID akun_instansi untuk entitas Pimpinan Daerah pada suatu wilayah
-             */
-            private function _getPimpinanDaerahInstansiIds($kodewilayah)
-            {
-                return array_keys($this->_getPimpinanDaerahInstansiMap($kodewilayah));
-            }
-
-            /**
-             * Daftar Dinas/Instansi untuk dropdown "Pilih Dinas / Instansi" pada Pohon Kinerja
+             * Daftar Dinas/Instansi untuk dropdown Pohon Kinerja (kecuali Pimpinan Daerah)
              */
             private function _getPohonKinerjaDinasList($kodewilayah)
             {
+                $quotedNames = array_map(function($n) {
+                    return $this->db->escape($n);
+                }, $this->_getPimpinanDaerahNamesLower());
+
                 return $this->db
                     ->select('id, nama')
                     ->from('akun_instansi')
                     ->where('kodewilayah', $kodewilayah)
                     ->where('deleted_at IS NULL')
-                    ->order_by("CASE
-                        WHEN LOWER(TRIM(nama)) = 'bupati' THEN 1
-                        WHEN LOWER(TRIM(nama)) = 'wakil bupati' THEN 2
-                        WHEN LOWER(TRIM(nama)) IN ('walikota', 'wali kota') THEN 3
-                        WHEN LOWER(TRIM(nama)) IN ('wakil walikota', 'wakil wali kota') THEN 4
-                        ELSE 5 END, nama", "ASC", false)
+                    ->where('LOWER(TRIM(nama)) NOT IN (' . implode(',', $quotedNames) . ')', null, false)
+                    ->order_by('nama', 'ASC')
                     ->get()
                     ->result_array();
             }
 
             /**
-             * Daftar Pelaksana untuk Pohon Kinerja:
-             * - Jika Dinas biasa dipilih: hanya pegawai dinas tsb (tanpa Pimpinan Daerah).
-             * - Jika entitas Pimpinan Daerah (Bupati/Wakil Bupati/Walikota/Wakil Walikota) dipilih: hanya Pimpinan Daerah terkait.
-             * - Jika Dinas belum dipilih: hanya pegawai non-pimpinan.
+             * Daftar Pelaksana untuk Pohon Kinerja: Pimpinan Daerah hanya muncul saat Dinas dipilih
              */
             private function _getPohonKinerjaPelaksanaList($kodewilayah, $dinas_id = '')
             {
                 $dinasId = (int)$dinas_id;
                 $pimpinanNames = $this->_getPimpinanDaerahNamesLower();
-                $pimpinanMap = $this->_getPimpinanDaerahInstansiMap($kodewilayah);
-                $pimpinanIds = array_keys($pimpinanMap);
+                $pimpinanIds = $this->_getPimpinanDaerahInstansiIds($kodewilayah);
                 $dinasMap = $this->_getDinasMap($kodewilayah);
 
                 $quotedNames = array_map(function($n) {
@@ -14886,13 +14855,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     ->where('akun_karyawan.kodewilayah', $kodewilayah)
                     ->where('akun_karyawan.deleted_at IS NULL');
 
-                $isSelectedPimpinan = ($dinasId > 0 && isset($pimpinanMap[$dinasId]));
-
-                if ($isSelectedPimpinan) {
-                    $this->db->where($isPimpinanSql, null, false);
-                } elseif ($dinasId > 0) {
-                    $this->db->where("FIND_IN_SET(" . $dinasId . ", akun_karyawan.dinas_id) > 0", null, false);
-                    $this->db->where("NOT {$isPimpinanSql}", null, false);
+                if ($dinasId > 0) {
+                    $this->db->where("(FIND_IN_SET(" . $dinasId . ", akun_karyawan.dinas_id) > 0 OR {$isPimpinanSql})", null, false);
                 } else {
                     $this->db->where("NOT {$isPimpinanSql}", null, false);
                 }
@@ -14902,38 +14866,31 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     ->get()
                     ->result_array();
 
-                if ($isSelectedPimpinan) {
-                    $targetKey = $pimpinanMap[$dinasId]['key'];
-                    $selectedLabel = $pimpinanMap[$dinasId]['nama'];
-                    $explicitKeys = ['bupati', 'wakil bupati', 'walikota', 'wakil walikota'];
-                    $filtered = [];
-                    foreach ($rows as $r) {
-                        $jabKey = $this->_normalizePimpinanKey($r['jabatan'] ?? '');
-                        if (in_array($jabKey, $explicitKeys, true)) {
-                            if ($jabKey !== $targetKey) {
-                                continue;
-                            }
-                        } else {
-                            $idParts = array_filter(array_map('intval', explode(',', (string)($r['dinas_id'] ?? ''))));
-                            if (!in_array($dinasId, $idParts, true)) {
-                                continue;
-                            }
-                        }
-                        $r['nama_dinas'] = $selectedLabel;
-                        $filtered[] = $r;
-                    }
-                    return $filtered;
-                }
-
+                $pimpinanLookup = array_flip($pimpinanIds);
                 foreach ($rows as &$r) {
+                    $jabatanClean = strtolower(trim((string)($r['jabatan'] ?? '')));
                     $idParts = array_filter(array_map('intval', explode(',', (string)($r['dinas_id'] ?? ''))));
-                    $dinasNames = [];
-                    foreach ($idParts as $did) {
-                        if (isset($dinasMap[$did]) && !isset($pimpinanMap[$did])) {
-                            $dinasNames[] = $dinasMap[$did];
+                    $isPimpinan = in_array($jabatanClean, $pimpinanNames, true);
+                    if (!$isPimpinan) {
+                        foreach ($idParts as $did) {
+                            if (isset($pimpinanLookup[$did])) {
+                                $isPimpinan = true;
+                                break;
+                            }
                         }
                     }
-                    $r['nama_dinas'] = implode(', ', $dinasNames);
+
+                    if ($isPimpinan) {
+                        $r['nama_dinas'] = 'Pimpinan Daerah';
+                    } else {
+                        $dinasNames = [];
+                        foreach ($idParts as $did) {
+                            if (isset($dinasMap[$did])) {
+                                $dinasNames[] = $dinasMap[$did];
+                            }
+                        }
+                        $r['nama_dinas'] = implode(', ', $dinasNames);
+                    }
                 }
                 unset($r);
 
@@ -14941,7 +14898,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
             }
 
             /**
-             * Detail pelaksana untuk pre-select edit
+             * Detail pelaksana untuk pre-select edit, menyaring ID Pimpinan Daerah dari daftar dinas_id
              */
             private function _getPohonKinerjaPelaksanaDetail($kodewilayah, $id)
             {
@@ -14954,27 +14911,15 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     ->get()
                     ->row_array();
 
-                if ($detail) {
-                    $pimpinanMap = $this->_getPimpinanDaerahInstansiMap($kodewilayah);
-                    $jabKey = $this->_normalizePimpinanKey($detail['jabatan'] ?? '');
-                    $matchedPimpinanId = 0;
-                    foreach ($pimpinanMap as $pid => $info) {
-                        if ($info['key'] === $jabKey) {
-                            $matchedPimpinanId = (int)$pid;
-                            break;
+                if ($detail && !empty($detail['dinas_id'])) {
+                    $pimpinanLookup = array_flip($this->_getPimpinanDaerahInstansiIds($kodewilayah));
+                    $realIds = array_values(array_filter(
+                        array_map('intval', explode(',', (string)$detail['dinas_id'])),
+                        function($did) use ($pimpinanLookup) {
+                            return $did > 0 && !isset($pimpinanLookup[$did]);
                         }
-                    }
-                    if ($matchedPimpinanId > 0) {
-                        $detail['dinas_id'] = (string)$matchedPimpinanId;
-                    } elseif (!empty($detail['dinas_id'])) {
-                        $realIds = array_values(array_filter(
-                            array_map('intval', explode(',', (string)$detail['dinas_id'])),
-                            function($did) use ($pimpinanMap) {
-                                return $did > 0 && !isset($pimpinanMap[$did]);
-                            }
-                        ));
-                        $detail['dinas_id'] = implode(',', $realIds);
-                    }
+                    ));
+                    $detail['dinas_id'] = implode(',', $realIds);
                 }
 
                 return $detail ?: [];
@@ -14990,7 +14935,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
                 if ($pelaksanaId > 0) {
                     $row = $this->db
-                        ->select('id, jabatan, dinas_id')
+                        ->select('id, dinas_id')
                         ->where('id', $pelaksanaId)
                         ->where('kodewilayah', $kodewilayah)
                         ->where('deleted_at IS NULL')
@@ -14999,25 +14944,16 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     if (!$row) {
                         return ['ok' => false, 'message' => 'Pelaksana tidak valid atau tidak ditemukan'];
                     }
-                    if ($dinasId <= 0) {
-                        $pimpinanMap = $this->_getPimpinanDaerahInstansiMap($kodewilayah);
-                        $jabKey = $this->_normalizePimpinanKey($row['jabatan'] ?? '');
-                        foreach ($pimpinanMap as $pid => $info) {
-                            if ($info['key'] === $jabKey) {
-                                $dinasId = (int)$pid;
-                                break;
+                    if ($dinasId <= 0 && !empty($row['dinas_id'])) {
+                        $pimpinanLookup = array_flip($this->_getPimpinanDaerahInstansiIds($kodewilayah));
+                        $parts = array_values(array_filter(
+                            array_map('intval', explode(',', (string)$row['dinas_id'])),
+                            function($did) use ($pimpinanLookup) {
+                                return $did > 0 && !isset($pimpinanLookup[$did]);
                             }
-                        }
-                        if ($dinasId <= 0 && !empty($row['dinas_id'])) {
-                            $parts = array_values(array_filter(
-                                array_map('intval', explode(',', (string)$row['dinas_id'])),
-                                function($did) use ($pimpinanMap) {
-                                    return $did > 0 && !isset($pimpinanMap[$did]);
-                                }
-                            ));
-                            if (!empty($parts)) {
-                                $dinasId = (int)$parts[0];
-                            }
+                        ));
+                        if (!empty($parts)) {
+                            $dinasId = (int)$parts[0];
                         }
                     }
                 }
