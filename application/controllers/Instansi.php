@@ -5472,13 +5472,7 @@ public function Ultimate_outcome_pd()
     // Daftar instansi untuk filter (hanya untuk non-role 4)
     $data['ListInstansi'] = [];
     if (!$is_role_4 && $KodeWilayah) {
-        $data['ListInstansi'] = $this->db->select('id, nama')
-            ->from('akun_instansi')
-            ->where('kodewilayah', $KodeWilayah)
-            ->where('deleted_at IS NULL')
-            ->order_by('nama', 'ASC')
-            ->get()
-            ->result_array();
+        $data['ListInstansi'] = $this->_getPohonKinerjaPDDinasList($KodeWilayah);
     }
     
     // ========== AMBIL DATA INTERMEDIATE SEKTOR UNTUK DROPDOWN ==========
@@ -5958,13 +5952,7 @@ public function Intermediate_outcome_pd()
     // Daftar instansi untuk filter (hanya untuk non-role 4)
     $data['ListInstansi'] = [];
     if (!$is_role_4 && $KodeWilayah) {
-        $data['ListInstansi'] = $this->db->select('id, nama')
-            ->from('akun_instansi')
-            ->where('kodewilayah', $KodeWilayah)
-            ->where('deleted_at IS NULL')
-            ->order_by('nama', 'ASC')
-            ->get()
-            ->result_array();
+        $data['ListInstansi'] = $this->_getPohonKinerjaPDDinasList($KodeWilayah);
     }
     
     // ========== AMBIL DATA ULTIMATE OUTCOME UNTUK DROPDOWN ==========
@@ -6038,24 +6026,9 @@ public function Intermediate_outcome_pd_get_daftar_dinas()
         show_404();
         return;
     }
-    
-    $kodewilayah = $this->get_kode_wilayah();
-    
-    if (!$kodewilayah) {
-        echo json_encode([]);
-        return;
-    }
-    
-    $dinas = $this->db
-        ->select('id, nama')
-        ->from('akun_instansi')
-        ->where('kodewilayah', $kodewilayah)
-        ->where('deleted_at IS NULL')
-        ->order_by('nama', 'ASC')
-        ->get()
-        ->result_array();
 
-    echo json_encode($dinas);
+    $kodewilayah = $this->get_kode_wilayah();
+    echo json_encode($kodewilayah ? $this->_getPohonKinerjaPDDinasList($kodewilayah, true) : []);
     exit;
 }
 
@@ -6068,40 +6041,11 @@ public function Intermediate_outcome_pd_get_pelaksana_by_dinas()
         show_404();
         return;
     }
-    
+
     $kodewilayah = $this->get_kode_wilayah();
     $dinas_id = $this->input->post('dinas_id', TRUE);
-    
-    if (!$kodewilayah) {
-        echo json_encode([]);
-        return;
-    }
-    
-    $this->db->select('
-        akun_karyawan.id,
-        akun_karyawan.nama,
-        akun_karyawan.nip,
-        akun_karyawan.jabatan,
-        akun_karyawan.dinas_id,
-        GROUP_CONCAT(akun_instansi.nama SEPARATOR ", ") as nama_dinas
-    ')
-    ->from('akun_karyawan')
-    ->join('akun_instansi', 'FIND_IN_SET(akun_instansi.id, akun_karyawan.dinas_id)', 'left')
-    ->where('akun_karyawan.Level', 4)
-    ->where('akun_karyawan.kodewilayah', $kodewilayah)
-    ->where('akun_karyawan.deleted_at IS NULL');
-    
-    if (!empty($dinas_id) && $dinas_id != '') {
-        $this->db->where("FIND_IN_SET('$dinas_id', akun_karyawan.dinas_id) > 0");
-    }
-    
-    $pelaksana = $this->db
-        ->group_by('akun_karyawan.id')
-        ->order_by('akun_karyawan.nama', 'ASC')
-        ->get()
-        ->result_array();
 
-    echo json_encode($pelaksana);
+    echo json_encode($kodewilayah ? $this->_getPohonKinerjaPDPelaksanaList($kodewilayah, $dinas_id) : []);
     exit;
 }
 
@@ -6114,25 +6058,11 @@ public function Intermediate_outcome_pd_get_pelaksana_detail()
         show_404();
         return;
     }
-    
+
     $id = $this->input->post('id', TRUE);
     $kodewilayah = $this->get_kode_wilayah();
-    
-    if (!$id || !$kodewilayah) {
-        echo json_encode([]);
-        return;
-    }
-    
-    $detail = $this->db
-        ->select('id, nama, nip, jabatan, dinas_id')
-        ->from('akun_karyawan')
-        ->where('id', $id)
-        ->where('kodewilayah', $kodewilayah)
-        ->where('deleted_at IS NULL')
-        ->get()
-        ->row_array();
 
-    echo json_encode($detail);
+    echo json_encode(($id && $kodewilayah) ? $this->_getPohonKinerjaPDPelaksanaDetail($kodewilayah, $id) : []);
     exit;
 }
 
@@ -6503,13 +6433,7 @@ public function Immediate_outcome_pd()
     // Daftar instansi untuk filter (hanya untuk non-role 4)
     $data['ListInstansi'] = [];
     if (!$is_role_4 && $KodeWilayah) {
-        $data['ListInstansi'] = $this->db->select('id, nama')
-            ->from('akun_instansi')
-            ->where('kodewilayah', $KodeWilayah)
-            ->where('deleted_at IS NULL')
-            ->order_by('nama', 'ASC')
-            ->get()
-            ->result_array();
+        $data['ListInstansi'] = $this->_getPohonKinerjaPDDinasList($KodeWilayah);
     }
     
     // ========== AMBIL DATA INTERMEDIATE OUTCOME UNTUK DROPDOWN ==========
@@ -6583,24 +6507,9 @@ public function Immediate_outcome_pd_get_daftar_dinas()
         show_404();
         return;
     }
-    
-    $kodewilayah = $this->get_kode_wilayah();
-    
-    if (!$kodewilayah) {
-        echo json_encode([]);
-        return;
-    }
-    
-    $dinas = $this->db
-        ->select('id, nama')
-        ->from('akun_instansi')
-        ->where('kodewilayah', $kodewilayah)
-        ->where('deleted_at IS NULL')
-        ->order_by('nama', 'ASC')
-        ->get()
-        ->result_array();
 
-    echo json_encode($dinas);
+    $kodewilayah = $this->get_kode_wilayah();
+    echo json_encode($kodewilayah ? $this->_getPohonKinerjaPDDinasList($kodewilayah, true) : []);
     exit;
 }
 
@@ -6613,40 +6522,11 @@ public function Immediate_outcome_pd_get_pelaksana_by_dinas()
         show_404();
         return;
     }
-    
+
     $kodewilayah = $this->get_kode_wilayah();
     $dinas_id = $this->input->post('dinas_id', TRUE);
-    
-    if (!$kodewilayah) {
-        echo json_encode([]);
-        return;
-    }
-    
-    $this->db->select('
-        akun_karyawan.id,
-        akun_karyawan.nama,
-        akun_karyawan.nip,
-        akun_karyawan.jabatan,
-        akun_karyawan.dinas_id,
-        GROUP_CONCAT(akun_instansi.nama SEPARATOR ", ") as nama_dinas
-    ')
-    ->from('akun_karyawan')
-    ->join('akun_instansi', 'FIND_IN_SET(akun_instansi.id, akun_karyawan.dinas_id)', 'left')
-    ->where('akun_karyawan.Level', 4)
-    ->where('akun_karyawan.kodewilayah', $kodewilayah)
-    ->where('akun_karyawan.deleted_at IS NULL');
-    
-    if (!empty($dinas_id) && $dinas_id != '') {
-        $this->db->where("FIND_IN_SET('$dinas_id', akun_karyawan.dinas_id) > 0");
-    }
-    
-    $pelaksana = $this->db
-        ->group_by('akun_karyawan.id')
-        ->order_by('akun_karyawan.nama', 'ASC')
-        ->get()
-        ->result_array();
 
-    echo json_encode($pelaksana);
+    echo json_encode($kodewilayah ? $this->_getPohonKinerjaPDPelaksanaList($kodewilayah, $dinas_id) : []);
     exit;
 }
 
@@ -6659,25 +6539,11 @@ public function Immediate_outcome_pd_get_pelaksana_detail()
         show_404();
         return;
     }
-    
+
     $id = $this->input->post('id', TRUE);
     $kodewilayah = $this->get_kode_wilayah();
-    
-    if (!$id || !$kodewilayah) {
-        echo json_encode([]);
-        return;
-    }
-    
-    $detail = $this->db
-        ->select('id, nama, nip, jabatan, dinas_id')
-        ->from('akun_karyawan')
-        ->where('id', $id)
-        ->where('kodewilayah', $kodewilayah)
-        ->where('deleted_at IS NULL')
-        ->get()
-        ->row_array();
 
-    echo json_encode($detail);
+    echo json_encode(($id && $kodewilayah) ? $this->_getPohonKinerjaPDPelaksanaDetail($kodewilayah, $id) : []);
     exit;
 }
 
@@ -7048,13 +6914,7 @@ public function Output_pd()
     // Daftar instansi untuk filter (hanya untuk non-role 4)
     $data['ListInstansi'] = [];
     if (!$is_role_4 && $KodeWilayah) {
-        $data['ListInstansi'] = $this->db->select('id, nama')
-            ->from('akun_instansi')
-            ->where('kodewilayah', $KodeWilayah)
-            ->where('deleted_at IS NULL')
-            ->order_by('nama', 'ASC')
-            ->get()
-            ->result_array();
+        $data['ListInstansi'] = $this->_getPohonKinerjaPDDinasList($KodeWilayah);
     }
     
     // ========== AMBIL DATA IMMEDIATE OUTCOME UNTUK DROPDOWN ==========
@@ -7127,24 +6987,9 @@ public function Output_pd_get_daftar_dinas()
         show_404();
         return;
     }
-    
-    $kodewilayah = $this->get_kode_wilayah();
-    
-    if (!$kodewilayah) {
-        echo json_encode([]);
-        return;
-    }
-    
-    $dinas = $this->db
-        ->select('id, nama')
-        ->from('akun_instansi')
-        ->where('kodewilayah', $kodewilayah)
-        ->where('deleted_at IS NULL')
-        ->order_by('nama', 'ASC')
-        ->get()
-        ->result_array();
 
-    echo json_encode($dinas);
+    $kodewilayah = $this->get_kode_wilayah();
+    echo json_encode($kodewilayah ? $this->_getPohonKinerjaPDDinasList($kodewilayah, true) : []);
     exit;
 }
 
@@ -7157,40 +7002,11 @@ public function Output_pd_get_pelaksana_by_dinas()
         show_404();
         return;
     }
-    
+
     $kodewilayah = $this->get_kode_wilayah();
     $dinas_id = $this->input->post('dinas_id', TRUE);
-    
-    if (!$kodewilayah) {
-        echo json_encode([]);
-        return;
-    }
-    
-    $this->db->select('
-        akun_karyawan.id,
-        akun_karyawan.nama,
-        akun_karyawan.nip,
-        akun_karyawan.jabatan,
-        akun_karyawan.dinas_id,
-        GROUP_CONCAT(akun_instansi.nama SEPARATOR ", ") as nama_dinas
-    ')
-    ->from('akun_karyawan')
-    ->join('akun_instansi', 'FIND_IN_SET(akun_instansi.id, akun_karyawan.dinas_id)', 'left')
-    ->where('akun_karyawan.Level', 4)
-    ->where('akun_karyawan.kodewilayah', $kodewilayah)
-    ->where('akun_karyawan.deleted_at IS NULL');
-    
-    if (!empty($dinas_id) && $dinas_id != '') {
-        $this->db->where("FIND_IN_SET('$dinas_id', akun_karyawan.dinas_id) > 0");
-    }
-    
-    $pelaksana = $this->db
-        ->group_by('akun_karyawan.id')
-        ->order_by('akun_karyawan.nama', 'ASC')
-        ->get()
-        ->result_array();
 
-    echo json_encode($pelaksana);
+    echo json_encode($kodewilayah ? $this->_getPohonKinerjaPDPelaksanaList($kodewilayah, $dinas_id) : []);
     exit;
 }
 
@@ -7203,25 +7019,11 @@ public function Output_pd_get_pelaksana_detail()
         show_404();
         return;
     }
-    
+
     $id = $this->input->post('id', TRUE);
     $kodewilayah = $this->get_kode_wilayah();
-    
-    if (!$id || !$kodewilayah) {
-        echo json_encode([]);
-        return;
-    }
-    
-    $detail = $this->db
-        ->select('id, nama, nip, jabatan, dinas_id')
-        ->from('akun_karyawan')
-        ->where('id', $id)
-        ->where('kodewilayah', $kodewilayah)
-        ->where('deleted_at IS NULL')
-        ->get()
-        ->row_array();
 
-    echo json_encode($detail);
+    echo json_encode(($id && $kodewilayah) ? $this->_getPohonKinerjaPDPelaksanaDetail($kodewilayah, $id) : []);
     exit;
 }
 
@@ -7592,13 +7394,7 @@ public function TampilPohonKinerjaPD()
     // ==============================
     $data['ListInstansi'] = [];
     if (!$is_role_4 && $KodeWilayah) {
-        $data['ListInstansi'] = $this->db->select('id, nama')
-            ->from('akun_instansi')
-            ->where('kodewilayah', $KodeWilayah)
-            ->where('deleted_at IS NULL')
-            ->order_by('nama', 'ASC')
-            ->get()
-            ->result_array();
+        $data['ListInstansi'] = $this->_getPohonKinerjaPDDinasList($KodeWilayah);
     }
     
     // ==============================
@@ -7867,6 +7663,215 @@ private function _getDinasMapPD($kodeWilayah)
 }
 
 /**
+ * Daftar nama jabatan Pimpinan Daerah (lowercase)
+ */
+private function _getPimpinanDaerahNamesLowerPD()
+{
+    return ['bupati', 'wakil bupati', 'walikota', 'wali kota', 'wakil walikota', 'wakil wali kota'];
+}
+
+/**
+ * Normalisasi label jabatan/nama pimpinan daerah (menyamakan wali kota -> walikota)
+ */
+private function _normalizePimpinanKeyPD($text)
+{
+    $clean = strtolower(trim((string)$text));
+    $clean = preg_replace('/\s+/', ' ', $clean);
+    if ($clean === 'wali kota') return 'walikota';
+    if ($clean === 'wakil wali kota') return 'wakil walikota';
+    return $clean;
+}
+
+/**
+ * Peta id => ['nama' => ..., 'key' => ...] untuk entitas Pimpinan Daerah di akun_instansi
+ */
+private function _getPimpinanDaerahInstansiMapPD($kodeWilayah)
+{
+    $quotedNames = array_map(function($n) {
+        return $this->db->escape($n);
+    }, $this->_getPimpinanDaerahNamesLowerPD());
+
+    $rows = $this->db
+        ->select('id, nama')
+        ->from('akun_instansi')
+        ->where('kodewilayah', $kodeWilayah)
+        ->where('deleted_at IS NULL')
+        ->where('LOWER(TRIM(nama)) IN (' . implode(',', $quotedNames) . ')', null, false)
+        ->get()
+        ->result_array();
+
+    $map = [];
+    foreach ($rows as $row) {
+        $map[(int)$row['id']] = [
+            'nama' => $row['nama'],
+            'key'  => $this->_normalizePimpinanKeyPD($row['nama'])
+        ];
+    }
+    return $map;
+}
+
+/**
+ * Daftar ID akun_instansi untuk entitas Pimpinan Daerah pada suatu wilayah
+ */
+private function _getPimpinanDaerahInstansiIdsPD($kodeWilayah)
+{
+    return array_keys($this->_getPimpinanDaerahInstansiMapPD($kodeWilayah));
+}
+
+/**
+ * Daftar Dinas/Instansi untuk Pohon Kinerja PD ($includePimpinan = true untuk dropdown Pilih Dinas/Instansi modal)
+ */
+private function _getPohonKinerjaPDDinasList($kodeWilayah, $includePimpinan = false)
+{
+    $this->db
+        ->select('id, nama')
+        ->from('akun_instansi')
+        ->where('kodewilayah', $kodeWilayah)
+        ->where('deleted_at IS NULL');
+
+    if (!$includePimpinan) {
+        $quotedNames = array_map(function($n) {
+            return $this->db->escape($n);
+        }, $this->_getPimpinanDaerahNamesLowerPD());
+        $this->db->where('LOWER(TRIM(nama)) NOT IN (' . implode(',', $quotedNames) . ')', null, false);
+        $this->db->order_by('nama', 'ASC');
+    } else {
+        $this->db->order_by("CASE
+            WHEN LOWER(TRIM(nama)) = 'bupati' THEN 1
+            WHEN LOWER(TRIM(nama)) = 'wakil bupati' THEN 2
+            WHEN LOWER(TRIM(nama)) IN ('walikota', 'wali kota') THEN 3
+            WHEN LOWER(TRIM(nama)) IN ('wakil walikota', 'wakil wali kota') THEN 4
+            ELSE 5 END, nama", "ASC", false);
+    }
+
+    return $this->db->get()->result_array();
+}
+
+/**
+ * Daftar Pelaksana untuk Pohon Kinerja PD:
+ * - Jika Dinas biasa dipilih: hanya pegawai dinas tsb (tanpa Pimpinan Daerah).
+ * - Jika entitas Pimpinan Daerah (Bupati/Wakil Bupati/Walikota/Wakil Walikota) dipilih: hanya Pimpinan Daerah terkait.
+ * - Jika Dinas belum dipilih: hanya pegawai non-pimpinan.
+ */
+private function _getPohonKinerjaPDPelaksanaList($kodeWilayah, $dinas_id = '')
+{
+    $dinasId = (int)$dinas_id;
+    $pimpinanNames = $this->_getPimpinanDaerahNamesLowerPD();
+    $pimpinanMap = $this->_getPimpinanDaerahInstansiMapPD($kodeWilayah);
+    $pimpinanIds = array_keys($pimpinanMap);
+    $dinasMap = $this->_getDinasMapPD($kodeWilayah);
+
+    $quotedNames = array_map(function($n) {
+        return $this->db->escape($n);
+    }, $pimpinanNames);
+    $pimpinanConds = ["LOWER(TRIM(akun_karyawan.jabatan)) IN (" . implode(',', $quotedNames) . ")"];
+    foreach ($pimpinanIds as $pid) {
+        $pimpinanConds[] = "FIND_IN_SET(" . (int)$pid . ", akun_karyawan.dinas_id) > 0";
+    }
+    $isPimpinanSql = '(' . implode(' OR ', $pimpinanConds) . ')';
+
+    $this->db
+        ->select('akun_karyawan.id, akun_karyawan.nama, akun_karyawan.nip, akun_karyawan.jabatan, akun_karyawan.dinas_id')
+        ->from('akun_karyawan')
+        ->where('akun_karyawan.Level', 4)
+        ->where('akun_karyawan.kodewilayah', $kodeWilayah)
+        ->where('akun_karyawan.deleted_at IS NULL');
+
+    $isSelectedPimpinan = ($dinasId > 0 && isset($pimpinanMap[$dinasId]));
+
+    if ($isSelectedPimpinan) {
+        $this->db->where($isPimpinanSql, null, false);
+    } elseif ($dinasId > 0) {
+        $this->db->where("FIND_IN_SET(" . $dinasId . ", akun_karyawan.dinas_id) > 0", null, false);
+        $this->db->where("NOT {$isPimpinanSql}", null, false);
+    } else {
+        $this->db->where("NOT {$isPimpinanSql}", null, false);
+    }
+
+    $rows = $this->db
+        ->order_by('akun_karyawan.nama', 'ASC')
+        ->get()
+        ->result_array();
+
+    if ($isSelectedPimpinan) {
+        $targetKey = $pimpinanMap[$dinasId]['key'];
+        $selectedLabel = $pimpinanMap[$dinasId]['nama'];
+        $explicitKeys = ['bupati', 'wakil bupati', 'walikota', 'wakil walikota'];
+        $filtered = [];
+        foreach ($rows as $r) {
+            $jabKey = $this->_normalizePimpinanKeyPD($r['jabatan'] ?? '');
+            if (in_array($jabKey, $explicitKeys, true)) {
+                if ($jabKey !== $targetKey) {
+                    continue;
+                }
+            } else {
+                $idParts = array_filter(array_map('intval', explode(',', (string)($r['dinas_id'] ?? ''))));
+                if (!in_array($dinasId, $idParts, true)) {
+                    continue;
+                }
+            }
+            $r['nama_dinas'] = $selectedLabel;
+            $filtered[] = $r;
+        }
+        return $filtered;
+    }
+
+    foreach ($rows as &$r) {
+        $idParts = array_filter(array_map('intval', explode(',', (string)($r['dinas_id'] ?? ''))));
+        $dinasNames = [];
+        foreach ($idParts as $did) {
+            if (isset($dinasMap[$did]) && !isset($pimpinanMap[$did])) {
+                $dinasNames[] = $dinasMap[$did];
+            }
+        }
+        $r['nama_dinas'] = implode(', ', $dinasNames);
+    }
+    unset($r);
+
+    return $rows;
+}
+
+/**
+ * Detail pelaksana PD untuk pre-select edit
+ */
+private function _getPohonKinerjaPDPelaksanaDetail($kodeWilayah, $id)
+{
+    $detail = $this->db
+        ->select('id, nama, nip, jabatan, dinas_id')
+        ->from('akun_karyawan')
+        ->where('id', (int)$id)
+        ->where('kodewilayah', $kodeWilayah)
+        ->where('deleted_at IS NULL')
+        ->get()
+        ->row_array();
+
+    if ($detail) {
+        $pimpinanMap = $this->_getPimpinanDaerahInstansiMapPD($kodeWilayah);
+        $jabKey = $this->_normalizePimpinanKeyPD($detail['jabatan'] ?? '');
+        $matchedPimpinanId = 0;
+        foreach ($pimpinanMap as $pid => $info) {
+            if ($info['key'] === $jabKey) {
+                $matchedPimpinanId = (int)$pid;
+                break;
+            }
+        }
+        if ($matchedPimpinanId > 0) {
+            $detail['dinas_id'] = (string)$matchedPimpinanId;
+        } elseif (!empty($detail['dinas_id'])) {
+            $realIds = array_values(array_filter(
+                array_map('intval', explode(',', (string)$detail['dinas_id'])),
+                function($did) use ($pimpinanMap) {
+                    return $did > 0 && !isset($pimpinanMap[$did]);
+                }
+            ));
+            $detail['dinas_id'] = implode(',', $realIds);
+        }
+    }
+
+    return $detail ?: [];
+}
+
+/**
  * Validasi & normalisasi pasangan dinas_id dan pelaksana PD (pelaksana opsional)
  */
 private function _resolvePohonKinerjaPDDinasPelaksana($kodeWilayah, $dinas_id, $pelaksana_id)
@@ -7876,7 +7881,7 @@ private function _resolvePohonKinerjaPDDinasPelaksana($kodeWilayah, $dinas_id, $
 
     if ($pelaksanaId > 0) {
         $row = $this->db
-            ->select('id, dinas_id')
+            ->select('id, jabatan, dinas_id')
             ->where('id', $pelaksanaId)
             ->where('kodewilayah', $kodeWilayah)
             ->where('deleted_at IS NULL')
@@ -7885,10 +7890,25 @@ private function _resolvePohonKinerjaPDDinasPelaksana($kodeWilayah, $dinas_id, $
         if (!$row) {
             return ['ok' => false, 'message' => 'Pelaksana tidak valid atau tidak ditemukan'];
         }
-        if ($dinasId <= 0 && !empty($row['dinas_id'])) {
-            $parts = array_filter(array_map('trim', explode(',', $row['dinas_id'])));
-            if (!empty($parts)) {
-                $dinasId = (int)$parts[0];
+        if ($dinasId <= 0) {
+            $pimpinanMap = $this->_getPimpinanDaerahInstansiMapPD($kodeWilayah);
+            $jabKey = $this->_normalizePimpinanKeyPD($row['jabatan'] ?? '');
+            foreach ($pimpinanMap as $pid => $info) {
+                if ($info['key'] === $jabKey) {
+                    $dinasId = (int)$pid;
+                    break;
+                }
+            }
+            if ($dinasId <= 0 && !empty($row['dinas_id'])) {
+                $parts = array_values(array_filter(
+                    array_map('intval', explode(',', (string)$row['dinas_id'])),
+                    function($did) use ($pimpinanMap) {
+                        return $did > 0 && !isset($pimpinanMap[$did]);
+                    }
+                ));
+                if (!empty($parts)) {
+                    $dinasId = (int)$parts[0];
+                }
             }
         }
     }
@@ -7921,7 +7941,7 @@ private function _buildPelaksanaDetailPD($item, $pelaksanaMap, $dinasMap = [])
 
     if (!empty($item['pelaksana']) && isset($pelaksanaMap[$item['pelaksana']])) {
         $detail = $pelaksanaMap[$item['pelaksana']];
-        if ($dinasNama !== '' && (empty($detail['dinas']) || $detail['dinas'] === '-')) {
+        if ($dinasNama !== '') {
             $detail['dinas'] = $dinasNama;
         }
         return $detail;
