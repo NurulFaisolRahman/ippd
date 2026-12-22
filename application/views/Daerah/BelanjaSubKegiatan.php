@@ -688,6 +688,58 @@
     font-size: 12.5px;
     color: var(--ui-text-subtle);
   }
+  .detail-volume-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid var(--ui-border);
+    border-radius: 6px;
+    max-height: 280px;
+    overflow-y: auto;
+  }
+  .detail-volume-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .detail-volume-idx {
+    min-width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: var(--notika-green-light);
+    color: var(--notika-green-dark);
+    font-size: 12.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .detail-volume-row input {
+    flex: 1;
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 13.5px;
+  }
+  .detail-volume-badge {
+    font-weight: 600;
+    color: #0284c7;
+    background: #eff6ff;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    border: 1px solid #bfdbfe;
+    margin-left: 6px;
+  }
+  .item-detail-volume {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: #475569;
+    line-height: 1.45;
+  }
 
   /* ---------- Select2 Searchable Dropdown Styling for Modal ---------- */
   .modal-overlay .select2-container {
@@ -1834,6 +1886,12 @@
           <input id="fKoefisienKeterangan" placeholder="Masukkan koefisien (keterangan jumlah)">
         </div>
 
+        <div class="form-field full" id="detailVolumeSection" style="display:none;">
+          <label>Detail Volume <span id="detailVolumeCountBadge" class="detail-volume-badge">0 item</span></label>
+          <div id="detailVolumeList" class="detail-volume-list"></div>
+          <div id="detailVolumeNotice" class="field-hint" style="display:none; color:#b45309;"></div>
+        </div>
+
         <div class="form-field full">
           <label>Total Belanja</label>
           <input id="fTotalBelanja" readonly value="Rp 0,00" class="font-mono" style="font-size: 15px; color: var(--ui-text-main); font-weight:700; background:#f1f5f9;">
@@ -2050,6 +2108,7 @@
                 koefisien: parseFloat(rinc.koefisien) || 1,
                 volume: parseFloat(rinc.koefisien_volume) || 1,
                 koefisienKeterangan: (rinc.koefisien || 1) + " " + (rinc.satuan || "Unit"),
+                detailVolume: parseDetailVolume(rinc.detail_volume),
                 ppn: parseFloat(rinc.ppn) || 0
               });
             });
@@ -2454,6 +2513,7 @@
         '<span class="toggle" style="visibility:hidden;">'+ICON_CHEVRON+'</span>'+
         '<span class="txt"><span class="komponen">'+esc(it.komponen)+'</span>'+
         (it.spesifikasi ? '<span class="spesifikasi">Spesifikasi: '+esc(it.spesifikasi)+'</span>' : '')+
+        formatDetailVolumeHtml(it.detailVolume)+
         '</span></div></td>'+
       '<td class="num font-mono">'+esc(it.koefisien)+' '+esc(it.satuan)+'</td>'+
       '<td class="num">'+formatMoney(it.hargaSatuan)+'</td>'+
@@ -3001,6 +3061,7 @@
       f.koefisien.value = item.koefisien || "";
       f.volume.value = item.volume || 1;
       f.koefKet.value = item.koefisienKeterangan || "";
+      renderDetailVolumeInputs(parseDetailVolume(item.detailVolume));
     } else {
       resetForm();
     }
@@ -3036,7 +3097,89 @@
     f.koefisien.value = "";
     f.volume.value = 1;
     f.koefKet.value = "";
+    renderDetailVolumeInputs([]);
     updateTotalPreview();
+  }
+  function parseDetailVolume(raw){
+    if (Array.isArray(raw)) {
+      return raw.map(function(v){ return String(v == null ? "" : v); });
+    }
+    if (typeof raw === "string" && raw.trim() !== "") {
+      try {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.map(function(v){ return String(v == null ? "" : v); });
+        }
+      } catch(e) {}
+    }
+    return [];
+  }
+  function formatDetailVolumeHtml(arr){
+    var list = parseDetailVolume(arr);
+    var parts = [];
+    list.forEach(function(val, i){
+      var trimmed = String(val == null ? "" : val).trim();
+      if (trimmed !== "") {
+        parts.push((i + 1) + ". " + esc(trimmed));
+      }
+    });
+    if (parts.length === 0) return "";
+    return '<span class="item-detail-volume">Detail Volume: ' + parts.join(" &middot; ") + '</span>';
+  }
+  function getDetailVolumeValues(){
+    var listEl = document.getElementById("detailVolumeList");
+    if (!listEl) return [];
+    var inputs = listEl.querySelectorAll(".detail-volume-input");
+    var values = [];
+    for (var i = 0; i < inputs.length; i++) {
+      values.push(inputs[i].value || "");
+    }
+    return values;
+  }
+  function renderDetailVolumeInputs(presetValues){
+    var sectionEl = document.getElementById("detailVolumeSection");
+    var listEl = document.getElementById("detailVolumeList");
+    var badgeEl = document.getElementById("detailVolumeCountBadge");
+    var noticeEl = document.getElementById("detailVolumeNotice");
+    if (!sectionEl || !listEl) return;
+
+    var MAX_DETAIL_VOLUME = 100;
+    var rawVol = parseFloat(f.volume.value);
+    var count = (isFinite(rawVol) && rawVol > 0) ? Math.floor(rawVol) : 0;
+
+    if (count <= 0) {
+      sectionEl.style.display = "none";
+      listEl.innerHTML = "";
+      if (badgeEl) badgeEl.textContent = "0 item";
+      if (noticeEl) noticeEl.style.display = "none";
+      return;
+    }
+
+    var currentVals = Array.isArray(presetValues) ? presetValues : getDetailVolumeValues();
+    var renderCount = Math.min(count, MAX_DETAIL_VOLUME);
+
+    sectionEl.style.display = "flex";
+    if (badgeEl) badgeEl.textContent = count + " item";
+
+    if (noticeEl) {
+      if (count > MAX_DETAIL_VOLUME) {
+        noticeEl.textContent = "Menampilkan " + MAX_DETAIL_VOLUME + " dari " + count + " baris detail volume untuk menjaga performa halaman.";
+        noticeEl.style.display = "block";
+      } else {
+        noticeEl.textContent = "";
+        noticeEl.style.display = "none";
+      }
+    }
+
+    var html = "";
+    for (var i = 0; i < renderCount; i++) {
+      var val = (i < currentVals.length && currentVals[i] != null) ? currentVals[i] : "";
+      html += '<div class="detail-volume-row">' +
+        '<span class="detail-volume-idx">' + (i + 1) + '</span>' +
+        '<input type="text" class="detail-volume-input" data-idx="' + i + '" placeholder="Masukkan detail volume ' + (i + 1) + '" value="' + esc(val) + '">' +
+      '</div>';
+    }
+    listEl.innerHTML = html;
   }
   function updateTotalPreview(){
     var harga = parseFloat(f.harga.value)||0;
@@ -3049,6 +3192,11 @@
   }
   [f.harga,f.koefisien,f.volume,f.ppn].forEach(function(el){
     el.addEventListener("input", updateTotalPreview);
+  });
+  ["input", "change"].forEach(function(evt){
+    f.volume.addEventListener(evt, function(){
+      renderDetailVolumeInputs();
+    });
   });
 
   function saveForm(){
@@ -3104,7 +3252,8 @@
       ppn: parseFloat(f.ppn.value)||0,
       keterangan: f.keterangan.value.trim(),
       koefisien: parseFloat(f.koefisien.value)||0,
-      volume: parseFloat(f.volume.value)||1
+      volume: parseFloat(f.volume.value)||1,
+      detail_volume: JSON.stringify(getDetailVolumeValues())
     };
 
     // AJAX Save to Database
@@ -3136,7 +3285,8 @@
             keterangan: payload.keterangan,
             koefisien: payload.koefisien,
             volume: payload.volume,
-            koefisienKeterangan: payload.koefisien + " " + payload.satuan
+            koefisienKeterangan: payload.koefisien + " " + payload.satuan,
+            detailVolume: parseDetailVolume(payload.detail_volume)
           };
 
           if (editingItem) {
@@ -3744,6 +3894,7 @@
     f.koefisien.value = 1;
     f.volume.value = 1;
     f.koefKet.value = "1 " + (item.satuan || "Unit");
+    renderDetailVolumeInputs([]);
     var jshMap = {
       'ssh': 'Standar Satuan Harga (SSH)',
       'hspk': 'Harga Satuan Pokok Kegiatan (HSPK)',
