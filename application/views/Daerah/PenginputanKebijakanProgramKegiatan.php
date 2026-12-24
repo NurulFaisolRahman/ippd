@@ -2080,7 +2080,7 @@ body.kpk-modal-open {
           <div class="kpk-status-hint">Opsional. Positif: nilai lebih tinggi lebih baik. Negatif: nilai lebih rendah lebih baik.</div>
         </div>
 
-        <div class="kpk-form-group">
+        <div class="kpk-form-group" id="nodeAnggaranGroup">
           <label for="nodeAnggaran">Anggaran (Rp)</label>
           <div class="kpk-currency-wrap">
             <span class="kpk-currency-prefix">Rp</span>
@@ -2356,7 +2356,7 @@ body.kpk-modal-open {
       var kebActionsHtml = "";
       if (CAN_CRUD){
         kebActionsHtml =
-          '<div class="kpk-keb-actions">' +
+          '<div class="kpk-aksi-group">' +
             '<button type="button" class="kpk-btn-act" onclick="KPK.openAddProgram(' + keb.id + ')" title="Tambah Program di bawah kebijakan ini">' +
               '<i class="fa fa-plus"></i> Tambah Program' +
             '</button>' +
@@ -2388,7 +2388,6 @@ body.kpk-modal-open {
               '<div class="kpk-keb-title">' + esc(keb.uraian) + '</div>' +
               (keb.deskripsi ? '<div class="kpk-keb-desc">' + esc(keb.deskripsi) + '</div>' : '') +
               kebUrusanTag +
-              kebActionsHtml +
             '</div>' +
           '</div>' +
         '</td>';
@@ -2397,7 +2396,7 @@ body.kpk-modal-open {
       if (isKebCollapsed || progs.length === 0){
         var hintText = isKebCollapsed
           ? progs.length + ' program tersembunyi — klik panah untuk menampilkan'
-          : 'Belum ada program — klik "+ Tambah Program" untuk menambahkan';
+          : 'Belum ada program di bawah kebijakan ini';
         var budgetDisplay = isKebCollapsed ? fmtRp(keb.total_anggaran || 0) : '-';
         rowsHtml.push(
           '<tr class="kpk-row-program">' +
@@ -2407,7 +2406,7 @@ body.kpk-modal-open {
             '<td class="td-satuan" style="color:#94a3b8;">-</td>' +
             '<td class="td-target" style="color:#94a3b8;">-</td>' +
             '<td class="td-budget">' + (isKebCollapsed ? budgetDisplay : '<span style="color:#94a3b8;">-</span>') + '</td>' +
-            (CAN_CRUD ? '<td class="td-aksi" style="text-align:center; color:#94a3b8;">-</td>' : '') +
+            (CAN_CRUD ? '<td class="td-aksi"><div class="kpk-aksi-stack">' + kebActionsHtml + '</div></td>' : '') +
           '</tr>'
         );
         return;
@@ -2419,13 +2418,15 @@ body.kpk-modal-open {
         var isProgCollapsed = !!collapsedProg[prog.id];
         var isLastProg = (pIdx === progs.length - 1);
         var kegs = prog.kegiatans || [];
-        var progAngDisplay = (prog.anggaran_display !== undefined) ? prog.anggaran_display : prog.anggaran;
-        var rollupNote = prog.anggaran_is_rollup ? '<span class="kpk-rollup-note">Akumulasi kegiatan</span>' : '';
+        var progAngDisplay = (prog.anggaran_display !== undefined) ? prog.anggaran_display : (prog.kegiatan_anggaran_sum || 0);
+        var rollupNote = kegs.length > 0
+          ? '<span class="kpk-rollup-note">Total ' + kegs.length + ' kegiatan</span>'
+          : '<span class="kpk-rollup-note">Belum ada kegiatan</span>';
 
         var progActHtml = "";
         if (CAN_CRUD){
-          progActHtml =
-            '<div class="kpk-aksi-group">' +
+          var progGroup =
+            '<div class="kpk-aksi-group' + (!kebCellUsed ? ' with-divider' : '') + '">' +
               '<button type="button" class="kpk-btn-act" onclick="KPK.openAddKegiatan(' + prog.id + ')" title="Tambah Kegiatan di bawah program ini">' +
                 '<i class="fa fa-plus"></i> Tambah Kegiatan' +
               '</button>' +
@@ -2436,6 +2437,7 @@ body.kpk-modal-open {
                 '<i class="fa fa-trash-o"></i>' +
               '</button>' +
             '</div>';
+          progActHtml = '<div class="kpk-aksi-stack">' + (!kebCellUsed ? kebActionsHtml : '') + progGroup + '</div>';
         }
 
         var progChevron = '<button type="button" class="kpk-chevron-btn' + (isProgCollapsed ? ' collapsed' : '') + '" onclick="KPK.toggleProg(' + prog.id + ')" title="' + (isProgCollapsed ? 'Tampilkan Kegiatan' : 'Sembunyikan Kegiatan') + '">' +
@@ -2908,12 +2910,17 @@ body.kpk-modal-open {
     closeProgramCombo();
   }
 
+  function toggleAnggaranMode(isProg){
+    document.getElementById("nodeAnggaranGroup").style.display = isProg ? "none" : "block";
+  }
+
   function openAddProgram(kebId){
     var found = findItem(kebId, "kebijakan");
     if (!found) return;
     var keb = found.node;
 
     configureNodeCatalogLabels(true);
+    toggleAnggaranMode(true);
     document.getElementById("nodeId").value = "0";
     document.getElementById("nodeTipe").value = "program";
     document.getElementById("nodeParentId").value = keb.id;
@@ -2950,6 +2957,7 @@ body.kpk-modal-open {
     var keb = found.parent;
 
     configureNodeCatalogLabels(false);
+    toggleAnggaranMode(false);
     document.getElementById("nodeId").value = "0";
     document.getElementById("nodeTipe").value = "kegiatan";
     document.getElementById("nodeParentId").value = prog.id;
@@ -2990,6 +2998,7 @@ body.kpk-modal-open {
     var isProg = (node.tipe === "program");
 
     configureNodeCatalogLabels(isProg);
+    toggleAnggaranMode(isProg);
     document.getElementById("nodeId").value = node.id;
     document.getElementById("nodeTipe").value = node.tipe;
     document.getElementById("nodeParentId").value = node.parent_id || 0;
@@ -3135,7 +3144,7 @@ body.kpk-modal-open {
       satuan: document.getElementById("nodeSatuan").value.trim(),
       target: document.getElementById("nodeTarget").value.trim(),
       status_indikator: getSelectedStatusIndikator(),
-      anggaran: document.getElementById("nodeAnggaran").value.trim(),
+      anggaran: isProg ? "0" : document.getElementById("nodeAnggaran").value.trim(),
       filter_urusan: selUrusan.value
     };
     postData[CSRF_NAME] = CSRF_TOKEN;

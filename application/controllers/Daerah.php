@@ -35376,6 +35376,27 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 'deleted_at' => array_key_exists('deleted_at', $r) ? $r['deleted_at'] : null
             ]);
         }
+
+        // Sinkronkan ulang anggaran program = total anggaran seluruh kegiatan di bawahnya
+        foreach ($progMap as $newProgId) {
+            $this->_recalc_kpk_program_anggaran($newProgId);
+        }
+    }
+
+    private function _recalc_kpk_program_anggaran($program_id) {
+        $program_id = (int)$program_id;
+        if ($program_id <= 0) return 0.0;
+        $sumRow = $this->db->select_sum('anggaran', 'total_ang')
+            ->where('program_id', $program_id)
+            ->where('deleted_at IS NULL')
+            ->get('lkpj_kegiatan')
+            ->row_array();
+        $total = isset($sumRow['total_ang']) ? round((float)$sumRow['total_ang'], 2) : 0.00;
+        $this->db->where('id', $program_id)->update('lkpj_program', [
+            'anggaran' => $total,
+            'updated_at' => date('Y-m-d H:i:s')
+        ]);
+        return $total;
     }
 
     private function _can_crud_kpk($targetKodeWilayah = null) {
@@ -35639,9 +35660,11 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     continue;
                 }
 
+                // Anggaran program selalu dihitung otomatis dari total anggaran seluruh kegiatan di bawahnya
                 $p['kegiatan_anggaran_sum'] = $kegAnggaranSum;
-                $p['anggaran_display'] = ($p['anggaran'] > 0) ? $p['anggaran'] : $kegAnggaranSum;
-                $p['anggaran_is_rollup'] = ($p['anggaran'] <= 0 && $kegAnggaranSum > 0);
+                $p['anggaran'] = $kegAnggaranSum;
+                $p['anggaran_display'] = $kegAnggaranSum;
+                $p['anggaran_is_rollup'] = (count($kegiatans) > 0);
                 $p['kegiatans'] = $kegiatans;
 
                 $kebTotalAnggaran += (float)$p['anggaran_display'];
@@ -35975,6 +35998,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 if ($urusan === '' || $urusan === 'Semua Urusan') {
                     $urusan = !empty($parentRow['urusan']) ? $parentRow['urusan'] : 'Semua Urusan';
                 }
+                // Anggaran program tidak diinput manual — dihitung otomatis dari total kegiatan
                 $saveData = [
                     'kebijakan_id' => $parent_id,
                     'kodewilayah' => $kode_wilayah,
@@ -35987,7 +36011,7 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     'satuan' => $satuan !== '' ? $satuan : null,
                     'target' => $target !== '' ? $target : null,
                     'status_indikator' => $status_indikator,
-                    'anggaran' => $anggaran,
+                    'anggaran' => 0.00,
                     'updated_at' => $now
                 ];
             } elseif ($tipe === 'kegiatan') {
@@ -36037,6 +36061,13 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                 $this->db->insert($targetTable, $saveData);
                 $id = (int)$this->db->insert_id();
                 $msg = 'Data ' . ucfirst($tipe) . ' berhasil ditambahkan.';
+            }
+
+            // Sinkronkan total anggaran program di database dari jumlah seluruh kegiatan
+            if ($tipe === 'program') {
+                $saveData['anggaran'] = $this->_recalc_kpk_program_anggaran($id);
+            } elseif ($tipe === 'kegiatan' && !empty($parent_id)) {
+                $this->_recalc_kpk_program_anggaran($parent_id);
             }
 
             $filterUrusan = trim((string)($this->input->post('filter_urusan', TRUE) ?: 'Semua Urusan'));
@@ -36125,6 +36156,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
                     'deleted_at' => $now,
                     'updated_at' => $now
                 ]);
+                if (!empty($row['program_id'])) {
+                    $this->_recalc_kpk_program_anggaran((int)$row['program_id']);
+                }
             }
 
             $filterUrusan = trim((string)($this->input->post('filter_urusan', TRUE) ?: 'Semua Urusan'));
