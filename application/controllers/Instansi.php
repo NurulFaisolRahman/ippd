@@ -26009,6 +26009,15 @@ public function updateStatusPerjanjianKinerja() {
     }
 
     // ================================================================
+    // 0. E-LKPJ: PENGINPUTAN KEBIJAKAN, PROGRAM, DAN KEGIATAN (PINDAH KE DAERAH)
+    // ================================================================
+
+    public function PenginputanKebijakanProgramKegiatan() {
+        $qs = !empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
+        redirect('Daerah/PenginputanKebijakanProgramKegiatan' . $qs);
+    }
+
+    // ================================================================
     // 1. E-LKPJ: PENGISIAN KEBIJAKAN STRATEGIS
     // ================================================================
 

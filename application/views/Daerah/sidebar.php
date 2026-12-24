@@ -791,6 +791,7 @@ $isVerifikator = (
                     <i class="fa fa-chevron-down"></i>
                 </a>
                 <div class="sidebar-submenu">
+                    <a href="<?=base_url('Daerah/PenginputanKebijakanProgramKegiatan')?>" title="Penginputan Kebijakan, Program, dan Kegiatan" style="white-space: normal; line-height: 1.35;">Penginputan Kebijakan, Program, dan Kegiatan</a>
                     <a href="<?=base_url('Instansi/BAB1')?>">BAB 1</a>
                     <a href="<?=base_url('Instansi/BAB2')?>">BAB 2</a>
 

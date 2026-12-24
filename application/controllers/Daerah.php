@@ -35112,6 +35112,1036 @@ defined('BASEPATH') OR exit('No direct script access allowed');
     public function IkkPD() {
         redirect('Instansi/IkkPD' . (!empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : ''));
     }
+
+    // ================================================================
+    // E-LKPJ: PENGINPUTAN KEBIJAKAN, PROGRAM, DAN KEGIATAN
+    // ================================================================
+
+    private function _kpk_is_logged_in() {
+        if (isset($_SESSION['isLoggedIn']) && $_SESSION['isLoggedIn'] === true) {
+            return true;
+        }
+        if (isset($this->session) && $this->session->userdata('isLoggedIn') === true) {
+            return true;
+        }
+        if (!empty($_SESSION['Username']) && isset($_SESSION['Level'])) {
+            return true;
+        }
+        if (isset($this->session) && $this->session->userdata('Username') && $this->session->userdata('Level') !== null) {
+            return true;
+        }
+        return false;
+    }
+
+    private function _kpk_is_role_4() {
+        if (!$this->_kpk_is_logged_in()) {
+            return false;
+        }
+        $lvl = isset($_SESSION['Level']) ? $_SESSION['Level'] : (isset($this->session) ? $this->session->userdata('Level') : null);
+        if ($lvl === null && isset($_SESSION['userLevel'])) {
+            $lvl = $_SESSION['userLevel'];
+        }
+        if ($lvl === null && isset($this->session)) {
+            $lvl = $this->session->userdata('userLevel');
+        }
+        return ($lvl !== null && (int)$lvl === 4);
+    }
+
+    private function _kpk_get_instansi_id() {
+        if ($this->_kpk_is_role_4()) {
+            if (!empty($_SESSION['IdInstansi'])) {
+                return (int)$_SESSION['IdInstansi'];
+            }
+            $filter_instansi = $this->input->get('instansi_id', TRUE) ?: $this->input->post('instansi_id', TRUE);
+            if (!empty($filter_instansi) && is_numeric($filter_instansi)) {
+                return (int)$filter_instansi;
+            }
+            if (isset($_SESSION['FilterInstansiId']) && !empty($_SESSION['FilterInstansiId'])) {
+                return (int)$_SESSION['FilterInstansiId'];
+            }
+            return null;
+        }
+        if (isset($_SESSION['TempInstansiId']) && !empty($_SESSION['TempInstansiId'])) {
+            return (int)$_SESSION['TempInstansiId'];
+        }
+        if (isset($this->session) && $this->session->userdata('TempInstansiId')) {
+            return (int)$this->session->userdata('TempInstansiId');
+        }
+        $filter_instansi = $this->input->get('instansi_id', TRUE) ?: $this->input->post('instansi_id', TRUE);
+        if (!empty($filter_instansi) && is_numeric($filter_instansi)) {
+            return (int)$filter_instansi;
+        }
+        if (isset($_SESSION['FilterInstansiId']) && !empty($_SESSION['FilterInstansiId'])) {
+            return (int)$_SESSION['FilterInstansiId'];
+        }
+        return null;
+    }
+
+    private function _kpk_get_kode_wilayah() {
+        $kw = $this->input->get('kode_wilayah', TRUE) ?: $this->input->get('KodeWilayah', TRUE)
+            ?: $this->input->post('kode_wilayah', TRUE) ?: $this->input->post('KodeWilayah', TRUE);
+        if (!empty($kw)) {
+            return trim((string)$kw);
+        }
+
+        if ($this->_kpk_is_role_4()) {
+            $inst_id = $this->_kpk_get_instansi_id();
+            if ($inst_id) {
+                $inst = $this->db->select('kodewilayah')->where('id', $inst_id)->get('akun_instansi')->row_array();
+                if (!empty($inst['kodewilayah'])) {
+                    return trim((string)$inst['kodewilayah']);
+                }
+            }
+        }
+
+        if (isset($_SESSION['TempKodeWilayah']) && !empty($_SESSION['TempKodeWilayah'])) {
+            return trim((string)$_SESSION['TempKodeWilayah']);
+        }
+        if (isset($this->session) && $this->session->userdata('TempKodeWilayah')) {
+            return trim((string)$this->session->userdata('TempKodeWilayah'));
+        }
+        if (isset($_SESSION['KodeWilayah']) && !empty($_SESSION['KodeWilayah'])) {
+            return trim((string)$_SESSION['KodeWilayah']);
+        }
+        if (isset($this->session) && $this->session->userdata('KodeWilayah')) {
+            return trim((string)$this->session->userdata('KodeWilayah'));
+        }
+        if (isset($_SESSION['Username']) && !empty($_SESSION['Username'])) {
+            $user = $this->db->select('KodeWilayah')->where('Username', $_SESSION['Username'])->get('akun')->row_array();
+            if (!empty($user['KodeWilayah'])) {
+                return trim((string)$user['KodeWilayah']);
+            }
+        }
+        return null;
+    }
+
+    private function _ensure_kpk_table() {
+        $this->db->query("CREATE TABLE IF NOT EXISTS `lkpj_kebijakan` (
+          `id` INT(11) NOT NULL AUTO_INCREMENT,
+          `kodewilayah` VARCHAR(20) DEFAULT '35.12',
+          `instansi_id` INT(11) DEFAULT 1,
+          `tahun` INT(4) NOT NULL DEFAULT 2026,
+          `urusan` VARCHAR(255) DEFAULT 'Semua Urusan',
+          `nama_kebijakan` TEXT NOT NULL,
+          `deskripsi` TEXT DEFAULT NULL,
+          `urutan` INT(11) DEFAULT 1,
+          `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+          `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          `deleted_at` DATETIME DEFAULT NULL,
+          PRIMARY KEY (`id`),
+          INDEX `idx_lk_keb_filter` (`tahun`, `instansi_id`, `deleted_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $this->db->query("CREATE TABLE IF NOT EXISTS `lkpj_program` (
+          `id` INT(11) NOT NULL AUTO_INCREMENT,
+          `kebijakan_id` INT(11) NOT NULL,
+          `kodewilayah` VARCHAR(20) DEFAULT '35.12',
+          `instansi_id` INT(11) DEFAULT 1,
+          `tahun` INT(4) NOT NULL DEFAULT 2026,
+          `urusan` VARCHAR(255) DEFAULT 'Semua Urusan',
+          `kode_program` VARCHAR(100) DEFAULT NULL,
+          `nama_program` TEXT NOT NULL,
+          `indikator` TEXT DEFAULT NULL,
+          `satuan` VARCHAR(50) DEFAULT NULL,
+          `target` VARCHAR(100) DEFAULT NULL,
+          `status_indikator` ENUM('positif','negatif') DEFAULT NULL,
+          `anggaran` DECIMAL(20,2) DEFAULT 0.00,
+          `urutan` INT(11) DEFAULT 1,
+          `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+          `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          `deleted_at` DATETIME DEFAULT NULL,
+          PRIMARY KEY (`id`),
+          INDEX `idx_lk_prog_keb` (`kebijakan_id`),
+          INDEX `idx_lk_prog_filter` (`tahun`, `instansi_id`, `deleted_at`),
+          INDEX `idx_lk_prog_kode` (`kode_program`),
+          CONSTRAINT `fk_lkpj_program_kebijakan` FOREIGN KEY (`kebijakan_id`)
+            REFERENCES `lkpj_kebijakan` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        $this->db->query("CREATE TABLE IF NOT EXISTS `lkpj_kegiatan` (
+          `id` INT(11) NOT NULL AUTO_INCREMENT,
+          `program_id` INT(11) NOT NULL,
+          `kodewilayah` VARCHAR(20) DEFAULT '35.12',
+          `instansi_id` INT(11) DEFAULT 1,
+          `tahun` INT(4) NOT NULL DEFAULT 2026,
+          `urusan` VARCHAR(255) DEFAULT 'Semua Urusan',
+          `kode_kegiatan` VARCHAR(100) DEFAULT NULL,
+          `nama_kegiatan` TEXT NOT NULL,
+          `indikator` TEXT DEFAULT NULL,
+          `satuan` VARCHAR(50) DEFAULT NULL,
+          `target` VARCHAR(100) DEFAULT NULL,
+          `status_indikator` ENUM('positif','negatif') DEFAULT NULL,
+          `anggaran` DECIMAL(20,2) DEFAULT 0.00,
+          `urutan` INT(11) DEFAULT 1,
+          `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
+          `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          `deleted_at` DATETIME DEFAULT NULL,
+          PRIMARY KEY (`id`),
+          INDEX `idx_lk_keg_prog` (`program_id`),
+          INDEX `idx_lk_keg_filter` (`tahun`, `instansi_id`, `deleted_at`),
+          INDEX `idx_lk_keg_kode` (`kode_kegiatan`),
+          CONSTRAINT `fk_lkpj_kegiatan_program` FOREIGN KEY (`program_id`)
+            REFERENCES `lkpj_program` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;");
+
+        // Migrasi otomatis satu kali dari tabel lama (jika masih ada data & 3 tabel baru kosong)
+        $this->_migrate_kpk_legacy_table();
+    }
+
+    private function _migrate_kpk_legacy_table() {
+        $legacyTable = 'lkpj_kebijakan_program_kegiatan';
+        if (!$this->db->table_exists($legacyTable)) {
+            return;
+        }
+        $cntKeb = (int)$this->db->count_all_results('lkpj_kebijakan');
+        $cntProg = (int)$this->db->count_all_results('lkpj_program');
+        $cntKeg = (int)$this->db->count_all_results('lkpj_kegiatan');
+        if ($cntKeb > 0 || $cntProg > 0 || $cntKeg > 0) {
+            return;
+        }
+        $oldRows = $this->db->order_by('id', 'ASC')->get($legacyTable)->result_array();
+        if (empty($oldRows)) {
+            return;
+        }
+
+        $kebMap = [];
+        $progMap = [];
+
+        foreach ($oldRows as $r) {
+            if (($r['tipe'] ?? '') !== 'kebijakan') continue;
+            $this->db->insert('lkpj_kebijakan', [
+                'kodewilayah' => $r['kodewilayah'] ?? '35.12',
+                'instansi_id' => (int)($r['instansi_id'] ?? 1),
+                'tahun' => (int)($r['tahun'] ?? 2026),
+                'urusan' => $r['urusan'] ?? 'Semua Urusan',
+                'nama_kebijakan' => $r['uraian'] ?? '',
+                'deskripsi' => array_key_exists('deskripsi', $r) ? $r['deskripsi'] : null,
+                'urutan' => (int)($r['urutan'] ?? 1),
+                'created_at' => $r['created_at'] ?? date('Y-m-d H:i:s'),
+                'updated_at' => $r['updated_at'] ?? date('Y-m-d H:i:s'),
+                'deleted_at' => array_key_exists('deleted_at', $r) ? $r['deleted_at'] : null
+            ]);
+            $kebMap[(int)$r['id']] = (int)$this->db->insert_id();
+        }
+
+        foreach ($oldRows as $r) {
+            if (($r['tipe'] ?? '') !== 'program') continue;
+            $oldParent = (int)($r['parent_id'] ?? 0);
+            if (!isset($kebMap[$oldParent])) continue;
+            $stRaw = array_key_exists('status_indikator', $r) ? strtolower(trim((string)$r['status_indikator'])) : '';
+            $stVal = in_array($stRaw, ['positif', 'negatif'], true) ? $stRaw : null;
+            $this->db->insert('lkpj_program', [
+                'kebijakan_id' => $kebMap[$oldParent],
+                'kodewilayah' => $r['kodewilayah'] ?? '35.12',
+                'instansi_id' => (int)($r['instansi_id'] ?? 1),
+                'tahun' => (int)($r['tahun'] ?? 2026),
+                'urusan' => $r['urusan'] ?? 'Semua Urusan',
+                'kode_program' => $r['kode'] ?? null,
+                'nama_program' => $r['uraian'] ?? '',
+                'indikator' => $r['indikator'] ?? null,
+                'satuan' => $r['satuan'] ?? null,
+                'target' => $r['target'] ?? null,
+                'status_indikator' => $stVal,
+                'anggaran' => (float)($r['anggaran'] ?? 0),
+                'urutan' => (int)($r['urutan'] ?? 1),
+                'created_at' => $r['created_at'] ?? date('Y-m-d H:i:s'),
+                'updated_at' => $r['updated_at'] ?? date('Y-m-d H:i:s'),
+                'deleted_at' => array_key_exists('deleted_at', $r) ? $r['deleted_at'] : null
+            ]);
+            $progMap[(int)$r['id']] = (int)$this->db->insert_id();
+        }
+
+        foreach ($oldRows as $r) {
+            if (($r['tipe'] ?? '') !== 'kegiatan') continue;
+            $oldParent = (int)($r['parent_id'] ?? 0);
+            if (!isset($progMap[$oldParent])) continue;
+            $stRaw = array_key_exists('status_indikator', $r) ? strtolower(trim((string)$r['status_indikator'])) : '';
+            $stVal = in_array($stRaw, ['positif', 'negatif'], true) ? $stRaw : null;
+            $this->db->insert('lkpj_kegiatan', [
+                'program_id' => $progMap[$oldParent],
+                'kodewilayah' => $r['kodewilayah'] ?? '35.12',
+                'instansi_id' => (int)($r['instansi_id'] ?? 1),
+                'tahun' => (int)($r['tahun'] ?? 2026),
+                'urusan' => $r['urusan'] ?? 'Semua Urusan',
+                'kode_kegiatan' => $r['kode'] ?? null,
+                'nama_kegiatan' => $r['uraian'] ?? '',
+                'indikator' => $r['indikator'] ?? null,
+                'satuan' => $r['satuan'] ?? null,
+                'target' => $r['target'] ?? null,
+                'status_indikator' => $stVal,
+                'anggaran' => (float)($r['anggaran'] ?? 0),
+                'urutan' => (int)($r['urutan'] ?? 1),
+                'created_at' => $r['created_at'] ?? date('Y-m-d H:i:s'),
+                'updated_at' => $r['updated_at'] ?? date('Y-m-d H:i:s'),
+                'deleted_at' => array_key_exists('deleted_at', $r) ? $r['deleted_at'] : null
+            ]);
+        }
+    }
+
+    private function _can_crud_kpk($targetKodeWilayah = null) {
+        if (!$this->_kpk_is_logged_in()) {
+            return false;
+        }
+        $lvl = isset($_SESSION['Level'])
+            ? $_SESSION['Level']
+            : (isset($this->session) ? $this->session->userdata('Level') : null);
+        // Hanya akun Daerah (Level 3) yang boleh melakukan CRUD pada menu ini
+        if ($lvl === null || (string)$lvl !== '3') {
+            return false;
+        }
+        $sessionKw = $this->session->userdata('KodeWilayah')
+            ?: (isset($_SESSION['KodeWilayah']) ? $_SESSION['KodeWilayah'] : null);
+        if (empty($sessionKw) && isset($_SESSION['Username']) && !empty($_SESSION['Username'])) {
+            $user = $this->db->select('KodeWilayah')->where('Username', $_SESSION['Username'])->get('akun')->row_array();
+            if (!empty($user['KodeWilayah'])) {
+                $sessionKw = trim((string)$user['KodeWilayah']);
+            }
+        }
+        if (empty($sessionKw)) {
+            return false;
+        }
+        if (!empty($targetKodeWilayah)) {
+            return trim((string)$sessionKw) === trim((string)$targetKodeWilayah);
+        }
+        return true;
+    }
+
+    private function _get_kpk_nomenklatur_table($kode_wilayah = '') {
+        $kw = trim((string)$kode_wilayah);
+        $table = ($kw !== '' && substr_count($kw, '.') >= 1) ? 'nomenklaturkabupaten' : 'nomenklaturprovinsi';
+        if (!$this->db->table_exists($table)) {
+            $table = 'nomenklaturkabupaten';
+        }
+        return $table;
+    }
+
+    private function _parse_kpk_anggaran($raw) {
+        if ($raw === null || $raw === '') return 0.00;
+        $str = trim((string)$raw);
+        $str = preg_replace('/[^\d.,\-]/', '', $str);
+        if ($str === '' || $str === '-') return 0.00;
+
+        $hasComma = strpos($str, ',') !== false;
+        $hasDot = strpos($str, '.') !== false;
+        if ($hasComma && $hasDot) {
+            if (strrpos($str, ',') > strrpos($str, '.')) {
+                $str = str_replace('.', '', $str);
+                $str = str_replace(',', '.', $str);
+            } else {
+                $str = str_replace(',', '', $str);
+            }
+        } elseif ($hasComma) {
+            $parts = explode(',', $str);
+            if (count($parts) === 2 && strlen($parts[1]) <= 2) {
+                $str = str_replace(',', '.', $str);
+            } else {
+                $str = str_replace(',', '', $str);
+            }
+        } elseif ($hasDot) {
+            $parts = explode('.', $str);
+            if (count($parts) > 2 || (count($parts) === 2 && strlen($parts[1]) === 3)) {
+                $str = str_replace('.', '', $str);
+            }
+        }
+
+        $val = (float)$str;
+        return $val < 0 ? 0.00 : round($val, 2);
+    }
+
+    private function _get_kpk_list_urusan($tahun, $instansi_id, $kode_wilayah = '') {
+        $listUrusan = ['Semua Urusan'];
+
+        if ($this->db->table_exists('belanja_sub_kegiatan_header')) {
+            $q = $this->db->select('DISTINCT(nama_bidang_urusan) as ur', false)
+                ->where('deleted_at IS NULL')
+                ->where('tahun', (int)$tahun);
+            if (!empty($instansi_id)) {
+                $q->where('id_instansi', (int)$instansi_id);
+            }
+            $rows = $q->get('belanja_sub_kegiatan_header')->result_array();
+            foreach ($rows as $row) {
+                $ur = trim($row['ur'] ?? '');
+                if ($ur !== '' && !in_array($ur, $listUrusan, true)) {
+                    $listUrusan[] = $ur;
+                }
+            }
+        }
+
+        if (!empty($kode_wilayah) && $this->db->table_exists('urusan_pd')) {
+            $rows = $this->db->select('nama_urusan')
+                ->where('kodewilayah', $kode_wilayah)
+                ->where('deleted_at IS NULL')
+                ->get('urusan_pd')->result_array();
+            foreach ($rows as $row) {
+                $ur = trim($row['nama_urusan'] ?? '');
+                if ($ur !== '' && !in_array($ur, $listUrusan, true)) {
+                    $listUrusan[] = $ur;
+                }
+            }
+        }
+
+        foreach (['lkpj_kebijakan', 'lkpj_program', 'lkpj_kegiatan'] as $tbl) {
+            if ($this->db->table_exists($tbl)) {
+                $q = $this->db->select('DISTINCT(urusan) as ur', false)
+                    ->where('deleted_at IS NULL')
+                    ->where('tahun', (int)$tahun);
+                if (!empty($instansi_id)) {
+                    $q->where('instansi_id', (int)$instansi_id);
+                }
+                $rows = $q->get($tbl)->result_array();
+                foreach ($rows as $row) {
+                    $ur = trim($row['ur'] ?? '');
+                    if ($ur !== '' && $ur !== 'Semua Urusan' && !in_array($ur, $listUrusan, true)) {
+                        $listUrusan[] = $ur;
+                    }
+                }
+            }
+        }
+
+        foreach (['Perencanaan', 'Keuangan', 'Kepegawaian'] as $defaultUr) {
+            if (!in_array($defaultUr, $listUrusan, true)) {
+                $listUrusan[] = $defaultUr;
+            }
+        }
+
+        return $listUrusan;
+    }
+
+    private function _kpk_urusan_match($rowUrusan, $filterUrusan) {
+        if ($filterUrusan === '' || $filterUrusan === 'Semua' || $filterUrusan === 'Semua Urusan') {
+            return true;
+        }
+        $ru = trim((string)$rowUrusan);
+        if ($ru === '' || strcasecmp($ru, 'Semua Urusan') === 0) {
+            return false;
+        }
+        return (stripos($ru, $filterUrusan) !== false || stripos($filterUrusan, $ru) !== false);
+    }
+
+    private function _get_kpk_hierarchy($tahun, $urusan, $instansi_id) {
+        $this->_ensure_kpk_table();
+
+        $tahun = (int)($tahun ?: 2026);
+        $instansi_id = (int)$instansi_id;
+        $filterUrusan = trim((string)($urusan ?: 'Semua Urusan'));
+        $isFilteringUrusan = ($filterUrusan !== '' && $filterUrusan !== 'Semua' && $filterUrusan !== 'Semua Urusan');
+
+        $kebQ = $this->db->where('deleted_at IS NULL')->where('tahun', $tahun);
+        if ($instansi_id > 0) $kebQ->where('instansi_id', $instansi_id);
+        $kebRows = $kebQ->order_by('urutan', 'ASC')->order_by('id', 'ASC')->get('lkpj_kebijakan')->result_array();
+
+        $progQ = $this->db->where('deleted_at IS NULL')->where('tahun', $tahun);
+        if ($instansi_id > 0) $progQ->where('instansi_id', $instansi_id);
+        $progRows = $progQ->order_by('urutan', 'ASC')->order_by('id', 'ASC')->get('lkpj_program')->result_array();
+
+        $kegQ = $this->db->where('deleted_at IS NULL')->where('tahun', $tahun);
+        if ($instansi_id > 0) $kegQ->where('instansi_id', $instansi_id);
+        $kegRows = $kegQ->order_by('urutan', 'ASC')->order_by('id', 'ASC')->get('lkpj_kegiatan')->result_array();
+
+        $kebijakans = [];
+        $programsByParent = [];
+        $kegiatansByParent = [];
+
+        foreach ($kebRows as $r) {
+            $kebijakans[] = [
+                'id' => (int)$r['id'],
+                'tipe' => 'kebijakan',
+                'parent_id' => null,
+                'kodewilayah' => $r['kodewilayah'],
+                'instansi_id' => (int)$r['instansi_id'],
+                'tahun' => (int)$r['tahun'],
+                'urusan' => $r['urusan'],
+                'kode' => null,
+                'uraian' => $r['nama_kebijakan'],
+                'deskripsi' => $r['deskripsi'],
+                'indikator' => null,
+                'satuan' => null,
+                'target' => null,
+                'status_indikator' => null,
+                'anggaran' => 0.0,
+                'urutan' => (int)$r['urutan']
+            ];
+        }
+
+        foreach ($progRows as $r) {
+            $pid = (int)$r['kebijakan_id'];
+            if (!isset($programsByParent[$pid])) $programsByParent[$pid] = [];
+            $programsByParent[$pid][] = [
+                'id' => (int)$r['id'],
+                'tipe' => 'program',
+                'parent_id' => $pid,
+                'kebijakan_id' => $pid,
+                'kodewilayah' => $r['kodewilayah'],
+                'instansi_id' => (int)$r['instansi_id'],
+                'tahun' => (int)$r['tahun'],
+                'urusan' => $r['urusan'],
+                'kode' => $r['kode_program'],
+                'uraian' => $r['nama_program'],
+                'deskripsi' => null,
+                'indikator' => $r['indikator'],
+                'satuan' => $r['satuan'],
+                'target' => $r['target'],
+                'status_indikator' => $r['status_indikator'],
+                'anggaran' => (float)$r['anggaran'],
+                'urutan' => (int)$r['urutan']
+            ];
+        }
+
+        foreach ($kegRows as $r) {
+            $pid = (int)$r['program_id'];
+            if (!isset($kegiatansByParent[$pid])) $kegiatansByParent[$pid] = [];
+            $kegiatansByParent[$pid][] = [
+                'id' => (int)$r['id'],
+                'tipe' => 'kegiatan',
+                'parent_id' => $pid,
+                'program_id' => $pid,
+                'kodewilayah' => $r['kodewilayah'],
+                'instansi_id' => (int)$r['instansi_id'],
+                'tahun' => (int)$r['tahun'],
+                'urusan' => $r['urusan'],
+                'kode' => $r['kode_kegiatan'],
+                'uraian' => $r['nama_kegiatan'],
+                'deskripsi' => null,
+                'indikator' => $r['indikator'],
+                'satuan' => $r['satuan'],
+                'target' => $r['target'],
+                'status_indikator' => $r['status_indikator'],
+                'anggaran' => (float)$r['anggaran'],
+                'urutan' => (int)$r['urutan']
+            ];
+        }
+
+        $result = [];
+        $totalProgram = 0;
+        $totalKegiatan = 0;
+        $totalAnggaran = 0.0;
+
+        foreach ($kebijakans as $k) {
+            $kMatch = $this->_kpk_urusan_match($k['urusan'], $filterUrusan);
+            $rawPrograms = isset($programsByParent[$k['id']]) ? $programsByParent[$k['id']] : [];
+            $programs = [];
+            $kebTotalAnggaran = 0.0;
+
+            foreach ($rawPrograms as $p) {
+                $pMatch = $kMatch || $this->_kpk_urusan_match($p['urusan'], $filterUrusan);
+                $rawKegiatans = isset($kegiatansByParent[$p['id']]) ? $kegiatansByParent[$p['id']] : [];
+                $kegiatans = [];
+                $kegAnggaranSum = 0.0;
+
+                foreach ($rawKegiatans as $kg) {
+                    $kgMatch = $pMatch || $this->_kpk_urusan_match($kg['urusan'], $filterUrusan);
+                    if ($isFilteringUrusan && !$kgMatch) continue;
+                    $kegiatans[] = $kg;
+                    $kegAnggaranSum += (float)$kg['anggaran'];
+                }
+
+                if ($isFilteringUrusan && !$pMatch && empty($kegiatans)) {
+                    continue;
+                }
+
+                $p['kegiatan_anggaran_sum'] = $kegAnggaranSum;
+                $p['anggaran_display'] = ($p['anggaran'] > 0) ? $p['anggaran'] : $kegAnggaranSum;
+                $p['anggaran_is_rollup'] = ($p['anggaran'] <= 0 && $kegAnggaranSum > 0);
+                $p['kegiatans'] = $kegiatans;
+
+                $kebTotalAnggaran += (float)$p['anggaran_display'];
+                $totalProgram++;
+                $totalKegiatan += count($kegiatans);
+                $programs[] = $p;
+            }
+
+            if ($isFilteringUrusan && !$kMatch && empty($programs)) {
+                continue;
+            }
+
+            $k['total_anggaran'] = $kebTotalAnggaran;
+            $k['programs'] = $programs;
+            $totalAnggaran += $kebTotalAnggaran;
+            $result[] = $k;
+        }
+
+        return [
+            'items' => $result,
+            'summary' => [
+                'total_kebijakan' => count($result),
+                'total_program' => $totalProgram,
+                'total_kegiatan' => $totalKegiatan,
+                'total_anggaran' => $totalAnggaran
+            ]
+        ];
+    }
+
+    public function PenginputanKebijakanProgramKegiatan() {
+        $Header['Halaman'] = 'Penginputan Kebijakan, Program, dan Kegiatan';
+
+        $this->_ensure_kpk_table();
+
+        $KodeWilayah = $this->_kpk_get_kode_wilayah();
+        $instansi_id = $this->_kpk_get_instansi_id();
+        $is_role_4 = $this->_kpk_is_role_4();
+        $tahun = (int)($this->input->get('tahun', TRUE) ?: (isset($_SESSION['Tahun']) ? $_SESSION['Tahun'] : 2026));
+        $filter_urusan = $this->input->get('urusan', TRUE) ?: 'Semua Urusan';
+        $filter_instansi = $this->input->get('instansi_id', TRUE);
+        if (empty($filter_instansi) && isset($_SESSION['TempInstansiId']) && !empty($_SESSION['TempInstansiId'])) {
+            $filter_instansi = $_SESSION['TempInstansiId'];
+        }
+
+        if ($is_role_4 && $instansi_id) {
+            $filter_instansi = $instansi_id;
+        }
+
+        $is_logged_in = $this->_kpk_is_logged_in();
+        $Data['IsLoggedIn'] = $is_logged_in;
+        $Data['KodeWilayah'] = $KodeWilayah;
+        $Data['NamaWilayah'] = '';
+        $Data['IsRole4'] = $is_role_4;
+        $Data['IsDaerah'] = $is_logged_in && !$is_role_4;
+        $Data['InstansiId'] = $instansi_id;
+        $Data['ControllerName'] = 'Daerah';
+
+        if (!empty($KodeWilayah)) {
+            $wilayah = $this->db->where('Kode', $KodeWilayah)->get('kodewilayah')->row_array();
+            $Data['NamaWilayah'] = $wilayah ? $wilayah['Nama'] : '';
+            $provKode = substr($KodeWilayah, 0, 2);
+            $Data['ListInstansi'] = $this->db
+                ->select('id, nama')
+                ->from('akun_instansi')
+                ->where("(kodewilayah = " . $this->db->escape($KodeWilayah) . " OR kodewilayah = " . $this->db->escape($provKode) . ")")
+                ->where('deleted_at IS NULL')
+                ->order_by('nama', 'ASC')
+                ->get()
+                ->result_array();
+        } else {
+            $Data['ListInstansi'] = $this->db->select('id, nama')->from('akun_instansi')->where('deleted_at IS NULL')->order_by('nama', 'ASC')->get()->result_array();
+        }
+
+        $Data['ListTahun'] = [2027, 2026, 2025, 2024, 2023];
+        $Data['TahunAktif'] = $tahun;
+        $activeInstansi = $filter_instansi ? (int)$filter_instansi : (!empty($Data['ListInstansi'][0]['id']) ? (int)$Data['ListInstansi'][0]['id'] : 1);
+        $Data['FilterInstansi'] = $activeInstansi;
+        $Data['filterInstansi'] = $activeInstansi;
+        $Data['ActiveInstansiId'] = $activeInstansi;
+        $Data['FilterUrusan'] = $filter_urusan;
+        $Data['Provinsi'] = fc_get_provinces($this->db);
+        $Data['ListUrusan'] = $this->_get_kpk_list_urusan($tahun, $activeInstansi, $KodeWilayah);
+
+        if (!$is_logged_in && empty($KodeWilayah)) {
+            $Data['Items'] = [];
+            $Data['Summary'] = [
+                'total_kebijakan' => 0,
+                'total_program' => 0,
+                'total_kegiatan' => 0,
+                'total_anggaran' => 0
+            ];
+        } else {
+            $hierarchy = $this->_get_kpk_hierarchy($tahun, $filter_urusan, $activeInstansi);
+            $Data['Items'] = $hierarchy['items'];
+            $Data['Summary'] = $hierarchy['summary'];
+        }
+
+        $Data['CanCrud'] = $this->_can_crud_kpk($KodeWilayah);
+
+        $this->load->view('Daerah/header', $Header);
+        $this->load->view('Daerah/PenginputanKebijakanProgramKegiatan', $Data);
+    }
+
+    public function GetKebijakanProgramKegiatan() {
+        if (!$this->input->is_ajax_request()) {
+            show_404();
+            return;
+        }
+        header('Content-Type: application/json');
+
+        $tahun = (int)($this->input->post('tahun', TRUE) ?: 2026);
+        $urusan = $this->input->post('urusan', TRUE) ?: 'Semua Urusan';
+        $instansi_id = (int)($this->input->post('instansi_id', TRUE) ?: ($this->_kpk_get_instansi_id() ?: 1));
+        if ($this->_kpk_is_role_4() && $this->_kpk_get_instansi_id()) {
+            $instansi_id = (int)$this->_kpk_get_instansi_id();
+        }
+        $kode_wilayah = $this->_kpk_get_kode_wilayah();
+
+        $hierarchy = $this->_get_kpk_hierarchy($tahun, $urusan, $instansi_id);
+        $listUrusan = $this->_get_kpk_list_urusan($tahun, $instansi_id, $kode_wilayah);
+
+        echo json_encode([
+            'status' => 'success',
+            'data' => $hierarchy['items'],
+            'summary' => $hierarchy['summary'],
+            'list_urusan' => $listUrusan
+        ]);
+    }
+
+    public function GetKpkNomenklatur() {
+        if (!$this->input->is_ajax_request()) {
+            show_404();
+            return;
+        }
+        header('Content-Type: application/json');
+
+        $tipe = strtolower(trim((string)($this->input->post('tipe', TRUE) ?: $this->input->get('tipe', TRUE) ?: 'program')));
+        $parent_kode = trim((string)($this->input->post('parent_kode', TRUE) ?: $this->input->get('parent_kode', TRUE)));
+        $q = trim((string)($this->input->post('q', TRUE) ?: $this->input->get('q', TRUE)));
+        $kode_wilayah = trim((string)($this->input->post('kodewilayah', TRUE) ?: $this->_kpk_get_kode_wilayah()));
+
+        $table = $this->_get_kpk_nomenklatur_table($kode_wilayah);
+        if (!$this->db->table_exists($table)) {
+            echo json_encode(['status' => 'success', 'table' => $table, 'total' => 0, 'data' => []]);
+            return;
+        }
+
+        $bidangRows = $this->db->select('Kode, Nomenklatur')
+            ->from($table)
+            ->where('(LENGTH(Kode) - LENGTH(REPLACE(Kode, ".", ""))) =', 1)
+            ->get()
+            ->result_array();
+        $bidangMap = [];
+        foreach ($bidangRows as $br) {
+            $bKode = trim((string)$br['Kode']);
+            if ($bKode !== '') {
+                $bidangMap[$bKode] = trim((string)$br['Nomenklatur']);
+            }
+        }
+
+        $dotCount = ($tipe === 'kegiatan') ? 4 : 2;
+        $hasKinerja = $this->db->field_exists('Kinerja', $table);
+        $hasIndikator = $this->db->field_exists('Indikator', $table);
+        $hasSatuan = $this->db->field_exists('Satuan', $table);
+
+        $selectCols = 'Kode, Nomenklatur';
+        if ($hasKinerja) $selectCols .= ', Kinerja';
+        if ($hasIndikator) $selectCols .= ', Indikator';
+        if ($hasSatuan) $selectCols .= ', Satuan';
+
+        $builder = $this->db->select($selectCols)
+            ->from($table)
+            ->where('(LENGTH(Kode) - LENGTH(REPLACE(Kode, ".", ""))) =', $dotCount);
+
+        if ($parent_kode !== '') {
+            $builder->like('Kode', $parent_kode . '.', 'after');
+        }
+
+        $rows = $builder->order_by('Kode', 'ASC')->get()->result_array();
+
+        $results = [];
+        $qLower = function_exists('mb_strtolower') ? mb_strtolower($q, 'UTF-8') : strtolower($q);
+
+        foreach ($rows as $row) {
+            $kode = trim((string)($row['Kode'] ?? ''));
+            $nama = trim((string)($row['Nomenklatur'] ?? ''));
+            $parts = explode('.', $kode);
+            $bidangKode = (count($parts) >= 2) ? ($parts[0] . '.' . $parts[1]) : '';
+            $bidangNama = ($bidangKode !== '' && isset($bidangMap[$bidangKode])) ? $bidangMap[$bidangKode] : '';
+
+            if ($qLower !== '') {
+                $hay = $kode . ' ' . $nama . ' ' . $bidangKode . ' ' . $bidangNama;
+                $hayLower = function_exists('mb_strtolower') ? mb_strtolower($hay, 'UTF-8') : strtolower($hay);
+                if (strpos($hayLower, $qLower) === false) {
+                    continue;
+                }
+            }
+
+            $results[] = [
+                'kode' => $kode,
+                'nama' => $nama,
+                'bidang_kode' => $bidangKode,
+                'bidang_nama' => $bidangNama,
+                'kinerja' => $hasKinerja ? trim((string)($row['Kinerja'] ?? '')) : '',
+                'indikator' => $hasIndikator ? trim((string)($row['Indikator'] ?? '')) : '',
+                'satuan' => $hasSatuan ? trim((string)($row['Satuan'] ?? '')) : ''
+            ];
+        }
+
+        echo json_encode([
+            'status' => 'success',
+            'table' => $table,
+            'total' => count($rows),
+            'count' => count($results),
+            'data' => $results
+        ]);
+    }
+
+    public function SaveKebijakanProgramKegiatan() {
+        if (!$this->input->is_ajax_request()) {
+            show_404();
+            return;
+        }
+        header('Content-Type: application/json');
+
+        try {
+            $this->_ensure_kpk_table();
+
+            $id = (int)$this->input->post('id', TRUE);
+            $tipe = strtolower(trim((string)$this->input->post('tipe', TRUE)));
+            if (!in_array($tipe, ['kebijakan', 'program', 'kegiatan'], true)) {
+                throw new Exception('Tipe data tidak valid.');
+            }
+
+            $tahun = (int)($this->input->post('tahun', TRUE) ?: 2026);
+            $instansi_id = (int)($this->input->post('instansi_id', TRUE) ?: ($this->_kpk_get_instansi_id() ?: 1));
+            if ($this->_kpk_is_role_4() && $this->_kpk_get_instansi_id()) {
+                $instansi_id = (int)$this->_kpk_get_instansi_id();
+            }
+
+            $kode_wilayah = $this->_kpk_get_kode_wilayah();
+            if (empty($kode_wilayah)) {
+                $instRow = $this->db->select('kodewilayah')->where('id', $instansi_id)->get('akun_instansi')->row_array();
+                $kode_wilayah = ($instRow && !empty($instRow['kodewilayah'])) ? $instRow['kodewilayah'] : '35.12';
+            }
+
+            if (!$this->_can_crud_kpk($kode_wilayah)) {
+                throw new Exception('Hanya akun Daerah yang memiliki hak akses untuk mengubah data pada menu ini.');
+            }
+
+            $tableMap = [
+                'kebijakan' => 'lkpj_kebijakan',
+                'program'   => 'lkpj_program',
+                'kegiatan'  => 'lkpj_kegiatan'
+            ];
+            $targetTable = $tableMap[$tipe];
+
+            $existing = null;
+            if ($id > 0) {
+                $existing = $this->db->where('id', $id)->where('deleted_at IS NULL')->get($targetTable)->row_array();
+                if (!$existing) {
+                    throw new Exception('Data yang akan diperbarui tidak ditemukan.');
+                }
+                if (!$this->_can_crud_kpk($existing['kodewilayah'])) {
+                    throw new Exception('Hanya akun Daerah pada wilayah terkait yang dapat memperbarui data ini.');
+                }
+                $tahun = (int)$existing['tahun'];
+                $instansi_id = (int)$existing['instansi_id'];
+                $kode_wilayah = $existing['kodewilayah'];
+            }
+
+            $parent_id = $this->input->post('parent_id', TRUE) ? (int)$this->input->post('parent_id', TRUE) : null;
+            if ($existing) {
+                if ($tipe === 'program') $parent_id = (int)$existing['kebijakan_id'];
+                if ($tipe === 'kegiatan') $parent_id = (int)$existing['program_id'];
+            }
+
+            $urusan = trim((string)$this->input->post('urusan', TRUE));
+            $kode = trim((string)$this->input->post('kode', TRUE));
+            $uraian = trim((string)$this->input->post('uraian', TRUE));
+            $deskripsi = trim((string)$this->input->post('deskripsi', TRUE));
+            $indikator = trim((string)$this->input->post('indikator', TRUE));
+            $satuan = trim((string)$this->input->post('satuan', TRUE));
+            $target = trim((string)$this->input->post('target', TRUE));
+            $status_indikator_raw = strtolower(trim((string)$this->input->post('status_indikator', TRUE)));
+            $status_indikator = in_array($status_indikator_raw, ['positif', 'negatif'], true) ? $status_indikator_raw : null;
+            $anggaran = $this->_parse_kpk_anggaran($this->input->post('anggaran', TRUE));
+
+            if ($uraian === '') {
+                $labelTipe = ($tipe === 'kebijakan') ? 'Nama Kebijakan' : 'Uraian ' . ucfirst($tipe);
+                throw new Exception("{$labelTipe} wajib diisi.");
+            }
+
+            $now = date('Y-m-d H:i:s');
+            $saveData = [];
+
+            if ($tipe === 'kebijakan') {
+                if ($urusan === '') {
+                    $urusan = ($existing && !empty($existing['urusan'])) ? $existing['urusan'] : 'Semua Urusan';
+                }
+                $saveData = [
+                    'kodewilayah' => $kode_wilayah,
+                    'instansi_id' => $instansi_id,
+                    'tahun' => $tahun,
+                    'urusan' => $urusan,
+                    'nama_kebijakan' => $uraian,
+                    'deskripsi' => $deskripsi !== '' ? $deskripsi : null,
+                    'updated_at' => $now
+                ];
+            } elseif ($tipe === 'program') {
+                if (empty($parent_id)) {
+                    throw new Exception('Program harus terhubung ke salah satu Kebijakan.');
+                }
+                $parentRow = $this->db->where('id', $parent_id)->where('deleted_at IS NULL')->get('lkpj_kebijakan')->row_array();
+                if (!$parentRow) {
+                    throw new Exception('Data Kebijakan induk tidak ditemukan.');
+                }
+                if (($urusan === '' || $urusan === 'Semua Urusan') && $kode !== '') {
+                    $partsKode = explode('.', $kode);
+                    if (count($partsKode) >= 2) {
+                        $bidKode = $partsKode[0] . '.' . $partsKode[1];
+                        $nomenTbl = $this->_get_kpk_nomenklatur_table($kode_wilayah);
+                        if ($this->db->table_exists($nomenTbl)) {
+                            $bRow = $this->db->select('Nomenklatur')->where('Kode', $bidKode)->get($nomenTbl)->row_array();
+                            if ($bRow && !empty($bRow['Nomenklatur'])) {
+                                $urusan = trim((string)$bRow['Nomenklatur']);
+                            }
+                        }
+                    }
+                }
+                if ($urusan === '' || $urusan === 'Semua Urusan') {
+                    $urusan = !empty($parentRow['urusan']) ? $parentRow['urusan'] : 'Semua Urusan';
+                }
+                $saveData = [
+                    'kebijakan_id' => $parent_id,
+                    'kodewilayah' => $kode_wilayah,
+                    'instansi_id' => $instansi_id,
+                    'tahun' => $tahun,
+                    'urusan' => $urusan,
+                    'kode_program' => $kode !== '' ? $kode : null,
+                    'nama_program' => $uraian,
+                    'indikator' => $indikator !== '' ? $indikator : null,
+                    'satuan' => $satuan !== '' ? $satuan : null,
+                    'target' => $target !== '' ? $target : null,
+                    'status_indikator' => $status_indikator,
+                    'anggaran' => $anggaran,
+                    'updated_at' => $now
+                ];
+            } elseif ($tipe === 'kegiatan') {
+                if (empty($parent_id)) {
+                    throw new Exception('Kegiatan harus terhubung ke salah satu Program.');
+                }
+                $parentRow = $this->db->where('id', $parent_id)->where('deleted_at IS NULL')->get('lkpj_program')->row_array();
+                if (!$parentRow) {
+                    throw new Exception('Data Program induk tidak ditemukan.');
+                }
+                if ($urusan === '' || $urusan === 'Semua Urusan') {
+                    $urusan = !empty($parentRow['urusan']) ? $parentRow['urusan'] : 'Semua Urusan';
+                }
+                $saveData = [
+                    'program_id' => $parent_id,
+                    'kodewilayah' => $kode_wilayah,
+                    'instansi_id' => $instansi_id,
+                    'tahun' => $tahun,
+                    'urusan' => $urusan,
+                    'kode_kegiatan' => $kode !== '' ? $kode : null,
+                    'nama_kegiatan' => $uraian,
+                    'indikator' => $indikator !== '' ? $indikator : null,
+                    'satuan' => $satuan !== '' ? $satuan : null,
+                    'target' => $target !== '' ? $target : null,
+                    'status_indikator' => $status_indikator,
+                    'anggaran' => $anggaran,
+                    'updated_at' => $now
+                ];
+            }
+
+            if ($existing) {
+                $this->db->where('id', $id)->update($targetTable, $saveData);
+                $msg = 'Data ' . ucfirst($tipe) . ' berhasil diperbarui.';
+            } else {
+                $maxQ = $this->db->select_max('urutan')
+                    ->where('tahun', $tahun)
+                    ->where('instansi_id', $instansi_id);
+                if ($tipe === 'program') {
+                    $maxQ->where('kebijakan_id', $parent_id);
+                } elseif ($tipe === 'kegiatan') {
+                    $maxQ->where('program_id', $parent_id);
+                }
+                $maxRow = $maxQ->get($targetTable)->row_array();
+                $saveData['urutan'] = isset($maxRow['urutan']) ? ((int)$maxRow['urutan'] + 1) : 1;
+                $saveData['created_at'] = $now;
+
+                $this->db->insert($targetTable, $saveData);
+                $id = (int)$this->db->insert_id();
+                $msg = 'Data ' . ucfirst($tipe) . ' berhasil ditambahkan.';
+            }
+
+            $filterUrusan = trim((string)($this->input->post('filter_urusan', TRUE) ?: 'Semua Urusan'));
+            $hierarchy = $this->_get_kpk_hierarchy($tahun, $filterUrusan, $instansi_id);
+            $listUrusan = $this->_get_kpk_list_urusan($tahun, $instansi_id, $kode_wilayah);
+
+            echo json_encode([
+                'status' => 'success',
+                'message' => $msg,
+                'data' => array_merge(['id' => $id], $saveData),
+                'hierarchy' => $hierarchy['items'],
+                'summary' => $hierarchy['summary'],
+                'list_urusan' => $listUrusan
+            ]);
+        } catch (Exception $e) {
+            echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+        }
+    }
+
+    public function DeleteKebijakanProgramKegiatan() {
+        if (!$this->input->is_ajax_request()) {
+            show_404();
+            return;
+        }
+        header('Content-Type: application/json');
+
+        try {
+            $this->_ensure_kpk_table();
+
+            $id = (int)$this->input->post('id', TRUE);
+            $tipe = strtolower(trim((string)$this->input->post('tipe', TRUE)));
+            if ($id <= 0 || !in_array($tipe, ['kebijakan', 'program', 'kegiatan'], true)) {
+                throw new Exception('Parameter penghapusan data tidak valid.');
+            }
+
+            $tableMap = [
+                'kebijakan' => 'lkpj_kebijakan',
+                'program'   => 'lkpj_program',
+                'kegiatan'  => 'lkpj_kegiatan'
+            ];
+            $targetTable = $tableMap[$tipe];
+
+            $row = $this->db->where('id', $id)->where('deleted_at IS NULL')->get($targetTable)->row_array();
+            if (!$row) {
+                throw new Exception('Data tidak ditemukan.');
+            }
+
+            if (!$this->_can_crud_kpk($row['kodewilayah'])) {
+                throw new Exception('Hanya akun Daerah pada wilayah terkait yang dapat menghapus data ini.');
+            }
+
+            $now = date('Y-m-d H:i:s');
+
+            if ($tipe === 'kebijakan') {
+                $progRows = $this->db->select('id')
+                    ->where('kebijakan_id', $id)
+                    ->where('deleted_at IS NULL')
+                    ->get('lkpj_program')
+                    ->result_array();
+                $progIds = array_map('intval', array_column($progRows, 'id'));
+                if (!empty($progIds)) {
+                    $this->db->where_in('program_id', $progIds)->where('deleted_at IS NULL')->update('lkpj_kegiatan', [
+                        'deleted_at' => $now,
+                        'updated_at' => $now
+                    ]);
+                    $this->db->where_in('id', $progIds)->update('lkpj_program', [
+                        'deleted_at' => $now,
+                        'updated_at' => $now
+                    ]);
+                }
+                $this->db->where('id', $id)->update('lkpj_kebijakan', [
+                    'deleted_at' => $now,
+                    'updated_at' => $now
+                ]);
+            } elseif ($tipe === 'program') {
+                $this->db->where('program_id', $id)->where('deleted_at IS NULL')->update('lkpj_kegiatan', [
+                    'deleted_at' => $now,
+                    'updated_at' => $now
+                ]);
+                $this->db->where('id', $id)->update('lkpj_program', [
+                    'deleted_at' => $now,
+                    'updated_at' => $now
+                ]);
+            } else {
+                $this->db->where('id', $id)->update('lkpj_kegiatan', [
+                    'deleted_at' => $now,
+                    'updated_at' => $now
+                ]);
+            }
+
+            $filterUrusan = trim((string)($this->input->post('filter_urusan', TRUE) ?: 'Semua Urusan'));
+            $hierarchy = $this->_get_kpk_hierarchy((int)$row['tahun'], $filterUrusan, (int)$row['instansi_id']);
+            $listUrusan = $this->_get_kpk_list_urusan((int)$row['tahun'], (int)$row['instansi_id'], $row['kodewilayah']);
+
+            echo json_encode([
+                'status' => 'success',
+                'message' => 'Data ' . ucfirst($tipe) . ' berhasil dihapus.',
+                'hierarchy' => $hierarchy['items'],
+                'summary' => $hierarchy['summary'],
+                'list_urusan' => $listUrusan
+            ]);
+        } catch (Exception $e) {
+            echo json_encode(['status' => 'error', 'message' => $e->getMessage()]);
+        }
+    }
 }
 
 
